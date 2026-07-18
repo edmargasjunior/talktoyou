@@ -219,7 +219,7 @@ function convertSvgDataUrlToPng(svgDataUrl) {
         const temporaryImage = new Image();
 
         /**
-         * @description Listener onload: desenha SVG no canvas 300×300 e exporta PNG.
+         * @description Callback onload: desenha SVG no canvas 300×300 e exporta PNG.
          * @returns {void}
          */
         temporaryImage.onload = function() {

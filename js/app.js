@@ -30,7 +30,7 @@ let lastFocusedElement = null;
 /** @type {HTMLElement|null} Modal com focus trap ativo. */
 let activeModalForFocusTrap = null;
 
-/** @type {((event: KeyboardEvent) => void)|null} Listener de Tab para focus trap. */
+/** @type {((event: KeyboardEvent) => void)|null} Ouvinte de Tab para armadilha de foco. */
 let modalFocusTrapListener = null;
 
 /** @description Chave PIX institucional do projeto TalkToYou. @type {string} */
@@ -62,7 +62,7 @@ let currentEditOriginalLabelValue = "";
    criada pelo usuário.
 ---------------------------------------------------------------------- */
 const VERSION_INFO = window.TalkToYouVersion || {
-    APP_RUNTIME_VERSION: "1.0.0",
+    APP_VERSION: "1.0.0",
     CACHE_VERSION: "1",
     SEED_VERSION: "1.0.0",
     DB_SCHEMA_VERSION: 1
@@ -244,19 +244,29 @@ function closeTopLayerIfNeeded() {
 }
 
 /**
- * @description Exibe ou oculta a opção de composição de frase conforme o tipo pasta/card no formulário.
+ * @description Exibe ou oculta grupos do formulário conforme o tipo pasta/card/emergency-phone.
+ * @returns {void}
+ * @throws {Error} Não propaga exceções.
+ */
+function updateItemTypeFormVisibility() {
+    const itemType = getValue("item-type") || "card";
+
+    setDisplay("compose-mode-group", itemType === "folder" ? "block" : "none");
+    setDisplay("phone-mode-group", itemType === "emergency-phone" ? "block" : "none");
+    setDisplay("alarm-mode-group", itemType === "card" ? "block" : "none");
+}
+
+/**
+ * @description Vincula mudança do tipo de item à visibilidade dos campos do formulário CRUD.
  * @returns {void}
  * @throws {Error} Não propaga exceções.
  */
 function configureItemTypeBehavior() {
     const itemType = document.getElementById("item-type");
-    const composeGroup = document.getElementById("compose-mode-group");
 
-    if (!itemType || !composeGroup) return;
+    if (!itemType) return;
 
-    itemType.addEventListener("change", () => {
-        composeGroup.style.display = itemType.value === "folder" ? "block" : "none";
-    });
+    itemType.addEventListener("change", updateItemTypeFormVisibility);
 }
 
 /**
@@ -382,7 +392,7 @@ function bindInterfaceEvents() {
 /**
  * @description Vincula listener de clique a um elemento por ID (ignora se ausente).
  * @param {string} elementId - ID do elemento no DOM.
- * @param {function(Event): void|Promise<void>} callback - Handler do clique.
+ * @param {function(Event): void|Promise<void>} callback - Callback do clique.
  * @returns {void}
  * @throws {Error} Não propaga exceções.
  */
@@ -620,7 +630,7 @@ async function updatePathText(parentId) {
 /**
  * @description Cria o elemento visual de um card/pasta (mesma lógica da prancha principal).
  * @param {object} item - Item do IndexedDB ou card virtual.
- * @param {{ onClick?: function(): void|Promise<void> }} [interaction] - Handler opcional no clique (ex.: módulo Aprender).
+ * @param {{ onClick?: function(): void|Promise<void> }} [interaction] - Callback opcional no clique (ex.: módulo Aprender).
  * @returns {HTMLDivElement} Elemento de card pronto para inserir na grade.
  * @throws {Error} Não propaga exceções.
  */
@@ -628,7 +638,7 @@ function createCardElement(item, interaction = {}) {
     const displayLabel = getDisplayLabel(item);
     const card = document.createElement("div");
 
-    card.className = `card ${item.type === "folder" ? "is-folder" : ""}`;
+    card.className = `card ${item.type === "folder" ? "is-folder" : ""} ${item.type === "emergency-phone" ? "is-emergency-phone" : ""}`.trim();
     card.tabIndex = 0;
     card.setAttribute("role", "button");
     card.setAttribute("aria-label", displayLabel);
@@ -745,6 +755,10 @@ async function handleCardClick(item) {
 
         if (typeof playSequenceFluida === "function") {
             await playSequenceFluida(sequence);
+        }
+
+        if (item.type === "emergency-phone" && item.telephone) {
+            window.location.href = "tel:" + item.telephone;
         }
     } catch (error) {
         console.error("Erro ao executar clique no card:", error);
@@ -1003,7 +1017,7 @@ async function openModal(mode, itemId = null) {
             composeCheckbox.checked = false;
         }
 
-        setDisplay("compose-mode-group", "block");
+        updateItemTypeFormVisibility();
         showModal("form-modal", "item-label");
         return;
     }
@@ -1178,6 +1192,7 @@ async function openEditModal(itemId) {
     setValue("item-type", item.type);
     setValue("item-parent", item.parentId ?? 0);
     setValue("item-alarm", item.alarmTime || "");
+    setValue("item-telephone", item.telephone || "");
 
     currentImageBase64 = item.image || null;
 
@@ -1192,7 +1207,7 @@ async function openEditModal(itemId) {
         composeCheckbox.checked = item.composeMode === true;
     }
 
-    setDisplay("compose-mode-group", item.type === "folder" ? "block" : "none");
+    updateItemTypeFormVisibility();
 
     showModal("form-modal", "item-label");
 }
@@ -1291,12 +1306,19 @@ async function saveCRUDItem() {
         label: labelValue,
         type: itemType,
         parentId: parseInt(getValue("item-parent") || "0", 10),
-        alarmTime: getValue("item-alarm") || "",
         image: currentImageBase64 || getPlaceholderImage(labelValue),
         composeMode: itemType === "folder"
             ? document.getElementById("item-compose-mode")?.checked === true
-            : false
+            : false,
+        alarmTime: "",
+        telephone: ""
     };
+
+    if (itemType === "card") {
+        data.alarmTime = getValue("item-alarm") || "";
+    } else if (itemType === "emergency-phone") {
+        data.telephone = (getValue("item-telephone") || "").trim();
+    }
 
     if (typeof recordedAudioBlob !== "undefined" && recordedAudioBlob) {
         data.audioBlob = recordedAudioBlob;
@@ -1433,6 +1455,7 @@ function resetForm() {
     setValue("edit-id", "");
     setValue("item-label", "");
     setValue("item-alarm", "");
+    setValue("item-telephone", "");
     setValue("item-type", "card");
 
     currentImageBase64 = null;
@@ -1450,7 +1473,7 @@ function resetForm() {
         composeCheckbox.checked = false;
     }
 
-    setDisplay("compose-mode-group", "none");
+    updateItemTypeFormVisibility();
 }
 
 /* ----------------------------------------------------------------------
@@ -1621,8 +1644,12 @@ function validateBackupItem(item, index) {
         return { ok: false, error: `item[${index}].label` };
     }
 
-    if (item.type !== "folder" && item.type !== "card") {
+    if (item.type !== "folder" && item.type !== "card" && item.type !== "emergency-phone") {
         return { ok: false, error: `item[${index}].type` };
+    }
+
+    if (item.type === "emergency-phone" && item.telephone != null && typeof item.telephone !== "string") {
+        return { ok: false, error: `item[${index}].telephone` };
     }
 
     const parentId = item.parentId;
@@ -2333,6 +2360,8 @@ const SYSTEM_LABEL_TO_KEY = {
     "estou perdido": "emergency_estou_perdido",
     "chamar mamãe": "emergency_chamar_mamae",
     "chamar papai": "emergency_chamar_papai",
+    "ligar mamãe": "emergency_ligar_mamae",
+    "ligar papai": "emergency_ligar_papai",
     "chamar professor": "emergency_chamar_professor",
     "banheiro urgente": "emergency_banheiro_urgente",
     "machucou": "emergency_machucou",

@@ -393,6 +393,7 @@
             <select id="item-type">
                 <option value="card" data-i18n="modal.card">CARD (Simples)</option>
                 <option value="folder" data-i18n="modal.folder">PASTA (Categoria)</option>
+                <option value="emergency-phone" data-i18n="modal.emergencyPhone">Telefone / Emergência</option>
             </select>
         </div>
 
@@ -442,7 +443,20 @@
             >
         </div>
 
-        <div class="form-group">
+        <div class="form-group" id="phone-mode-group" style="display: none;">
+            <label for="item-telephone" data-i18n="modal.telephone">
+                Telefone (Discagem)
+            </label>
+
+            <input
+                type="tel"
+                id="item-telephone"
+                placeholder="Ex: +5511999999999"
+                data-i18n-placeholder="modal.telephonePlaceholder"
+            >
+        </div>
+
+        <div class="form-group" id="alarm-mode-group">
             <label for="item-alarm" data-i18n="modal.alarm">
                 Despertador (Opcional)
             </label>

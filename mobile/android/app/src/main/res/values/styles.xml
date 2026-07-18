@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema aplicado à janela Android enquanto o processo inicia com o modo escuro do SO desativado -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <!-- Exibe uma splash screen na activity. É removida automaticamente quando
+             o motor Flutter desenha o primeiro frame -->
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+    <!-- Tema aplicado à janela Android assim que o processo é iniciado.
+         Este tema define a cor da janela Android enquanto a UI Flutter inicializa
+         e também atrás da UI Flutter enquanto ela está em execução.
+
+         Este tema só é usado a partir da incorporação Android V2 do Flutter. -->
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

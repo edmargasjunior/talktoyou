@@ -48,11 +48,12 @@ A tabela principal é items.
 Campos relevantes:
 - id: identificador local automático;
 - parentId: hierarquia de pastas/cards;
-- type: "folder" ou "card";
+- type: "folder", "card" ou "emergency-phone";
 - label: texto original salvo no banco;
 - image: imagem do card, podendo ser foto, base64 ou placeholder;
 - audioBlob: áudio gravado pelo usuário;
 - alarmTime: horário opcional de alarme;
+- telephone: número opcional para discagem (cards emergency-phone);
 - composeMode: define composição de frase;
 - systemKey: identifica card oficial do sistema;
 - isSystem: indica card/pasta criada pelo sistema;
@@ -370,6 +371,8 @@ const SYSTEM_CARD_ICONS = {
     "emergency_estou_perdido": "😰",
     "emergency_chamar_mamae": "👩",
     "emergency_chamar_papai": "👨",
+    "emergency_ligar_mamae": "📞",
+    "emergency_ligar_papai": "📞",
     "emergency_chamar_professor": "🧑‍🏫",
     "emergency_banheiro_urgente": "🚾",
     "emergency_machucou": "🩹",
@@ -1498,6 +1501,22 @@ const SYSTEM_SEED_ITEMS = [
         alarmTime: ""
     },
     {
+        systemKey: "emergency_ligar_mamae",
+        label: "Ligar mamãe",
+        emoji: "📞",
+        type: "emergency-phone",
+        parentSystemKey: "emergency",
+        telephone: ""
+    },
+    {
+        systemKey: "emergency_ligar_papai",
+        label: "Ligar papai",
+        emoji: "📞",
+        type: "emergency-phone",
+        parentSystemKey: "emergency",
+        telephone: ""
+    },
+    {
         systemKey: "emergency_chamar_professor",
         label: "Chamar professor",
         emoji: "🧑‍🏫",
@@ -1796,7 +1815,9 @@ async function syncSystemCards() {
     /*
         3ª etapa: garantir cards filhos.
     */
-    for (const seedItem of SYSTEM_SEED_ITEMS.filter((item) => item.type === "card")) {
+    for (const seedItem of SYSTEM_SEED_ITEMS.filter(
+        (item) => item.type === "card" || item.type === "emergency-phone"
+    )) {
         await ensureSystemItem(seedItem, systemItemsByKey);
     }
 
@@ -1870,6 +1891,7 @@ async function ensureSystemItem(seedItem, systemItemsByKey) {
             parentId,
             image: getPlaceholderImage(seedItem.label, seedItem.emoji),
             alarmTime: seedItem.alarmTime || "",
+            telephone: seedItem.telephone || "",
             composeMode: seedItem.type === "folder"
                 ? seedItem.composeMode === true
                 : false,
@@ -1910,6 +1932,10 @@ async function ensureSystemItem(seedItem, systemItemsByKey) {
 
     if (existingItem.alarmTime === undefined) {
         safeUpdate.alarmTime = seedItem.alarmTime || "";
+    }
+
+    if (existingItem.telephone === undefined) {
+        safeUpdate.telephone = seedItem.telephone || "";
     }
 
     /*

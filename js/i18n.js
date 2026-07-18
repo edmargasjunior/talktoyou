@@ -60,6 +60,9 @@
                         "type": "Tipo",
                         "card": "CARD (Simples)",
                         "folder": "PASTA (Categoria)",
+                        "emergencyPhone": "Telefone / Emergência",
+                        "telephone": "Telefone (Discagem)",
+                        "telephonePlaceholder": "Ex: +5511999999999",
                         "composeMode": "Juntar o nome desta pasta com o card clicado",
                         "composeExample": "Ex: “Eu Quero” + “Água” vira “Eu quero água”.",
                         "parent": "Pai (Onde ele ficará?)",
@@ -213,6 +216,9 @@
                         "type": "Type",
                         "card": "CARD (Simple)",
                         "folder": "FOLDER (Category)",
+                        "emergencyPhone": "Phone / Emergency",
+                        "telephone": "Phone (Dial)",
+                        "telephonePlaceholder": "Ex: +15551234567",
                         "composeMode": "Combine this folder name with the selected card",
                         "composeExample": "Example: “I Want” + “Water” becomes “I want water”.",
                         "parent": "Parent (Where will it be placed?)",
@@ -366,6 +372,9 @@
                         "type": "Tipo",
                         "card": "TARJETA (Simple)",
                         "folder": "CARPETA (Categoría)",
+                        "emergencyPhone": "Teléfono / Emergencia",
+                        "telephone": "Teléfono (Marcación)",
+                        "telephonePlaceholder": "Ej: +34612345678",
                         "composeMode": "Combinar el nombre de esta carpeta con la tarjeta seleccionada",
                         "composeExample": "Ejemplo: “Yo Quiero” + “Agua” se convierte en “Yo quiero agua”.",
                         "parent": "Padre (¿Dónde estará?)",
@@ -1072,6 +1081,16 @@
                 "en-US": "Call dad",
                 "es-ES": "Llamar a papá"
         },
+        "emergency_ligar_mamae": {
+                "pt-BR": "Ligar mamãe",
+                "en-US": "Call mom",
+                "es-ES": "Llamar a mamá"
+        },
+        "emergency_ligar_papai": {
+                "pt-BR": "Ligar papai",
+                "en-US": "Call dad",
+                "es-ES": "Llamar a papá"
+        },
         "emergency_chamar_professor": {
                 "pt-BR": "Chamar professor",
                 "en-US": "Call teacher",
@@ -1555,6 +1574,8 @@ Cards criados pelo usuário permanecem exatamente como foram cadastrados.
         "emergency_estou_perdido": {"pt-BR": "Estou perdido", "en-US": "I am lost", "es-ES": "Estoy perdido"},
         "emergency_chamar_mamae": {"pt-BR": "Chamar mamãe", "en-US": "Call mom", "es-ES": "Llamar a mamá"},
         "emergency_chamar_papai": {"pt-BR": "Chamar papai", "en-US": "Call dad", "es-ES": "Llamar a papá"},
+        "emergency_ligar_mamae": {"pt-BR": "Ligar mamãe", "en-US": "Call mom", "es-ES": "Llamar a mamá"},
+        "emergency_ligar_papai": {"pt-BR": "Ligar papai", "en-US": "Call dad", "es-ES": "Llamar a papá"},
         "emergency_chamar_professor": {"pt-BR": "Chamar professor", "en-US": "Call teacher", "es-ES": "Llamar al profesor"},
         "emergency_banheiro_urgente": {"pt-BR": "Banheiro urgente", "en-US": "Bathroom urgently", "es-ES": "Baño urgente"},
         "emergency_machucou": {"pt-BR": "Machucou", "en-US": "It hurts", "es-ES": "Me lastimé"},

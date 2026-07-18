@@ -27,7 +27,7 @@ const APP_VERSION = "1.0.0";
 /** @description Versão legada do cache (referência); o SW usa APP_VERSION no nome do cache. @type {string} */
 const CACHE_VERSION = "1";
 /** @description Versão dos cards oficiais de pré-carga (seed). @type {string} */
-const SEED_VERSION = "1.0.0";
+const SEED_VERSION = "1.0.1";
 /** @description Versão do schema IndexedDB (Dexie). @type {number} */
 const DB_SCHEMA_VERSION = 1;
 

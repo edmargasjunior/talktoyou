@@ -54,7 +54,7 @@ const FILES_TO_CACHE = [
 ];
 
 /**
- * @description Listener install: abre cache versionado, adiciona FILES_TO_CACHE e chama skipWaiting.
+ * @description Ouvinte do evento install: abre cache versionado, adiciona FILES_TO_CACHE e chama skipWaiting.
  * @param {ExtendableEvent} event - Evento install do Service Worker.
  * @returns {void}
  * @throws {Error} Falhas em cache.addAll propagam via event.waitUntil (instalação pode falhar).
@@ -68,7 +68,7 @@ self.addEventListener("install", (event) => {
 });
 
 /**
- * @description Listener activate: remove caches de versões anteriores e assume controle com clients.claim.
+ * @description Ouvinte do evento activate: remove caches de versões anteriores e assume controle com clients.claim.
  * @param {ExtendableEvent} event - Evento activate do Service Worker.
  * @returns {void}
  */
@@ -89,7 +89,7 @@ self.addEventListener("activate", (event) => {
 });
 
 /**
- * @description Listener fetch: network-first para GET, atualiza cache em sucesso e usa cache em offline.
+ * @description Ouvinte do evento fetch: network-first para GET, atualiza cache em sucesso e usa cache em offline.
  * @param {FetchEvent} event - Requisição interceptada pelo Service Worker.
  * @returns {void}
  */

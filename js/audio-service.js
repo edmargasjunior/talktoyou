@@ -366,7 +366,7 @@ async function enqueueAlarms(items) {
 }
 
 /**
- * @description Listener periódico (setInterval): consulta Dexie por alarmTime no minuto atual e enfileira disparos.
+ * @description Callback periódico (setInterval): consulta Dexie por alarmTime no minuto atual e enfileira disparos.
  * @returns {Promise<void>}
  */
 setInterval(async () => {

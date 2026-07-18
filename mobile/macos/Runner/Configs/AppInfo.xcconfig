@@ -1,0 +1,14 @@
+// Configurações no nível do aplicativo para o target Runner.
+//
+// No futuro, isto pode ser substituído por algo gerado automaticamente a partir
+// de metadados (ex.: pubspec.yaml). Caso contrário, os valores abaixo usariam
+// o nome do projeto quando isto se tornar um template do `flutter create`.
+
+// Nome do aplicativo. Por padrão, também é o título da janela Flutter.
+PRODUCT_NAME = talk_to_you_mobile
+
+// Identificador de bundle do aplicativo
+PRODUCT_BUNDLE_IDENTIFIER = br.com.edmar.talktoyou.talkToYouMobile
+
+// Copyright exibido nas informações do aplicativo
+PRODUCT_COPYRIGHT = Copyright © 2026 br.com.edmar.talktoyou. All rights reserved.

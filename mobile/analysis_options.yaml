@@ -1,0 +1,35 @@
+# Este arquivo configura o analyzer, que analisa estaticamente o código Dart para
+# verificar erros, avisos e lints.
+#
+# Os problemas identificados pelo analyzer aparecem na interface de IDEs com suporte
+# a Dart (https://dart.dev/tools#ides-and-editors). O analyzer também pode ser
+# executado pela linha de comando com `flutter analyze`.
+
+# A linha abaixo ativa um conjunto recomendado de lints para apps, pacotes e
+# plugins Flutter, incentivando boas práticas de codificação.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  errors:
+    # O projeto mantém cabeçalhos documentais no padrão do PWA original
+    # (`/** ... */`) para rastreabilidade acadêmica e técnica.
+    dangling_library_doc_comments: ignore
+
+linter:
+  # As regras de lint aplicadas a este projeto podem ser personalizadas na
+  # seção abaixo para desativar regras do `package:flutter_lints/flutter.yaml`
+  # incluído acima ou para ativar regras adicionais. A lista completa de lints
+  # disponíveis e sua documentação está em https://dart.dev/lints.
+  #
+  # Em vez de desativar uma regra de lint para o projeto inteiro na seção abaixo,
+  # também é possível suprimi-la em uma única linha de código ou em um arquivo
+  # específico usando a sintaxe `// ignore: nome_do_lint` e
+  # `// ignore_for_file: nome_do_lint`.
+  rules:
+    # Mantém compatibilidade documental com o padrão do projeto web original.
+    slash_for_doc_comments: false
+    # avoid_print: false  # Descomente para desativar a regra `avoid_print`
+    # prefer_single_quotes: true  # Descomente para ativar a regra `prefer_single_quotes`
+
+# Informações adicionais sobre este arquivo podem ser encontradas em
+# https://dart.dev/guides/language/analysis-options
