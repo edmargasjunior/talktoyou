@@ -20,10 +20,10 @@ constantes globais declaradas em outros arquivos JavaScript.
 */
 
 const TALKTOYOU_VERSION = window.TalkToYouVersion || {
-    APP_VERSION: "1.0.0",
+    APP_VERSION: "1.2.0",
     CACHE_VERSION: "1",
-    SEED_VERSION: "1.0.0",
-    DB_SCHEMA_VERSION: 1
+    SEED_VERSION: "1.0.1",
+    DB_SCHEMA_VERSION: 4
 };
 
 const DEXIE_APP_VERSION = TALKTOYOU_VERSION.APP_VERSION;
@@ -64,8 +64,24 @@ Campos relevantes:
 
 const db = new Dexie("TalkToYouDB");
 
-db.version(Math.max(DEXIE_DB_SCHEMA_VERSION, 2)).stores({
+/*
+    Versão 2: schema original da prancha (items).
+    Versão 3: tabela logs (telemetria legada).
+    Versão 4: tabela system_logs (diagnóstico / buffer circular de erros).
+*/
+db.version(2).stores({
     items: "++id,parentId,type,alarmTime"
+});
+
+db.version(3).stores({
+    items: "++id,parentId,type,alarmTime",
+    logs: "++id,level,category,createdAt"
+});
+
+db.version(4).stores({
+    items: "++id,parentId,type,alarmTime",
+    logs: "++id,level,category,createdAt",
+    system_logs: "++id,source,level,createdAt"
 });
 
 window.db = db;
@@ -1765,9 +1781,21 @@ function setInstalledSeedVersion(version) {
  * @returns {Promise<void>} Resolve quando syncSystemCards e versão local terminam.
  * @throws {Error} Pode propagar falhas de Dexie em syncSystemCards.
  */
+/**
+ * @description Pré-carga/sincronização dos cards oficiais (executa seed em lote só se necessário).
+ * @returns {Promise<void>} Resolve quando syncSystemCards e versão local terminam.
+ * @throws {Error} Pode propagar falhas de Dexie em syncSystemCards.
+ */
 async function seedInitialData() {
-    await syncSystemCards();
-    setInstalledSeedVersion(DEXIE_SEED_VERSION);
+    try {
+        await syncSystemCards();
+        setInstalledSeedVersion(DEXIE_SEED_VERSION);
+    } catch (error) {
+        if (window.TalkToYouTelemetry && typeof TalkToYouTelemetry.captureError === "function") {
+            TalkToYouTelemetry.captureError("Dexie", error, { event: "SEED_INITIAL_DATA_FAILED" });
+        }
+        throw error;
+    }
 }
 
 /*
@@ -2058,23 +2086,50 @@ sem backup.
 */
 
 /**
- * @description Apaga todos os itens e recria prancha padrão (apenas testes; exige confirmação).
- * @returns {Promise<void>} Resolve antes do reload da página.
- * @throws {Error} Pode propagar falhas de Dexie; não executa se usuário cancelar confirm.
+ * @description Apaga itens e logs locais e recria a prancha oficial (seed).
+ * Usado pelo reset de fábrica da UI; não pede confirmação (o modal do app.js já confirmou).
+ * @returns {Promise<void>} Resolve após o seed oficial.
+ * @throws {Error} Pode propagar falhas de Dexie.
  */
-async function resetarPranchaPadrao() {
-    const confirmar = confirm(
-        "Isso vai apagar todos os cards atuais e recriar a prancha padrão. Faça backup antes. Deseja continuar?"
-    );
+async function restoreFactoryBoard() {
+    if (db.items) {
+        await db.items.clear();
+    }
 
-    if (!confirmar) return;
+    if (db.logs) {
+        await db.logs.clear();
+    }
 
-    await db.items.clear();
+    if (db.system_logs) {
+        await db.system_logs.clear();
+    }
+
     localStorage.removeItem(INSTALLED_SEED_VERSION_KEY);
     localStorage.removeItem(SEED_VERSION_STORAGE_KEY);
-    await seedInitialData();
 
-    location.reload();
+    await seedInitialData();
+}
+
+/**
+ * @description Apaga todos os itens e recria prancha padrão (testes/console).
+ * @param {{ skipConfirm?: boolean }} [options] - skipConfirm evita o confirm() nativo.
+ * @returns {Promise<void>} Resolve antes do reload da página quando confirmado.
+ * @throws {Error} Pode propagar falhas de Dexie; não executa se o usuário cancelar confirm.
+ */
+async function resetarPranchaPadrao(options = {}) {
+    if (!options.skipConfirm) {
+        const confirmar = confirm(
+            "Isso vai apagar todos os cards atuais e recriar a prancha padrão. Faça backup antes. Deseja continuar?"
+        );
+
+        if (!confirmar) return;
+    }
+
+    await restoreFactoryBoard();
+
+    if (!options.skipConfirm) {
+        location.reload();
+    }
 }
 
 /*
@@ -2089,6 +2144,7 @@ window.seedInitialData = seedInitialData;
 window.syncSystemCards = syncSystemCards;
 window.getPlaceholderImage = getPlaceholderImage;
 window.getSystemCardEmoji = getSystemCardEmoji;
+window.restoreFactoryBoard = restoreFactoryBoard;
 window.resetarPranchaPadrao = resetarPranchaPadrao;
 
 console.log("TalkToYou: dexie-setup.js carregado com placeholders de emoji.");

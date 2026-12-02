@@ -9,7 +9,11 @@
  */
 
 let lastAlarmKey = "";
-/** @type {Array<object>} */
+/**
+ * Fila de alarmes em série: vários cards podem disparar no mesmo minuto.
+ * Processar em paralelo geraria sobreposição confusa de TTS para o usuário CAA.
+ * @type {Array<object>}
+ */
 let alarmQueue = [];
 let isAlarmQueueRunning = false;
 /** @type {function(): void|null} */
@@ -20,13 +24,61 @@ let recordedAudioBlob = null;
 let isRecording = false;
 let isPlaying = false;
 
+/** @description Timeout máximo de TTS/áudio antes de liberar a UI (paridade P-19, 8 s). @type {number} */
+const SPEECH_TIMEOUT_MS = 8000;
+/** @description Token monotônico: só a fala mais recente pode liberar o estado ocupado. @type {number} */
+let speechGeneration = 0;
+
+/**
+ * @description Inicia uma nova geração de fala e invalida callbacks da anterior.
+ * @returns {number} Token da geração atual.
+ */
+function beginSpeechGeneration() {
+    speechGeneration += 1;
+    return speechGeneration;
+}
+
+/**
+ * @description Token da geração de fala atual.
+ * @returns {number}
+ */
+function getSpeechGeneration() {
+    return speechGeneration;
+}
+
+/**
+ * @description Indica se o token ainda é o da fala mais recente.
+ * @param {number} generation - Token capturado no início da fala.
+ * @returns {boolean}
+ */
+function isSpeechGenerationCurrent(generation) {
+    return generation === speechGeneration;
+}
+
+/**
+ * @description Registra timeout de fala na telemetria local (sem dados pessoais).
+ * @param {string} source - tts | audio | alarm.
+ * @returns {void}
+ */
+function logSpeechTimeout(source) {
+    if (window.TalkToYouTelemetry) {
+        TalkToYouTelemetry.log("error", "audio", "SPEECH_TIMEOUT", {
+            error: `Speech timeout (${source}) after ${SPEECH_TIMEOUT_MS}ms`
+        });
+    }
+}
+
 /**
  * @description Reproduz sequência de cards com TTS fluido ou blobs gravados, alinhada a getSpeechLabel e composeMode de pastas.
  * @param {Array<object>} items - Cards e pastas na ordem da frase ou sequência tocada.
  * @returns {Promise<void>} Resolve quando todos os itens foram reproduzidos.
  */
-async function playSequenceFluida(items) {
+async function playSequenceFluida(items, generation) {
     if (!items || items.length === 0) return;
+
+    const speechToken = typeof generation === "number"
+        ? generation
+        : beginSpeechGeneration();
 
     /*
         A fala precisa usar o mesmo rótulo exibido no card.
@@ -60,13 +112,17 @@ async function playSequenceFluida(items) {
             .trim();
 
         if (fraseCompleta) {
-            await new Promise((resolve) => speakText(fraseCompleta, resolve));
+            await new Promise((resolve) => speakText(fraseCompleta, resolve, speechToken));
         }
 
         return;
     }
 
     for (let i = 0; i < items.length; i++) {
+        if (!isSpeechGenerationCurrent(speechToken)) {
+            return;
+        }
+
         const item = items[i];
 
         await new Promise((resolve) => {
@@ -75,25 +131,69 @@ async function playSequenceFluida(items) {
             if (item.audioBlob instanceof Blob) {
                 const audioUrl = URL.createObjectURL(item.audioBlob);
                 const audio = new Audio(audioUrl);
+                let settled = false;
 
-                audio.preload = "auto";
-
-                audio.onended = () => {
+                const finish = () => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timeoutId);
                     URL.revokeObjectURL(audioUrl);
                     resolve();
                 };
 
-                audio.onerror = () => {
+                const fallbackToSpeech = () => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timeoutId);
                     URL.revokeObjectURL(audioUrl);
-                    speakText(fallbackText, resolve);
+                    speakText(fallbackText, resolve, speechToken);
                 };
 
-                audio.play().catch(() => {
+                const timeoutId = setTimeout(() => {
+                    if (settled) return;
+                    settled = true;
+                    try { audio.pause(); } catch (_error) { /* ignore */ }
                     URL.revokeObjectURL(audioUrl);
-                    speakText(fallbackText, resolve);
+                    logSpeechTimeout("audio");
+                    resolve();
+                }, SPEECH_TIMEOUT_MS);
+
+                audio.preload = "auto";
+
+                audio.onended = finish;
+
+                audio.onerror = () => {
+                    if (window.TalkToYouTelemetry) {
+                        TalkToYouTelemetry.log("error", "audio", "AUDIO_BLOB_NOT_FOUND", {
+                            itemId: item && item.id != null ? item.id : undefined,
+                            error: "AudioBlob play error"
+                        });
+                    }
+
+                    fallbackToSpeech();
+                };
+
+                audio.play().catch((error) => {
+                    if (window.TalkToYouTelemetry) {
+                        TalkToYouTelemetry.log("error", "audio", "AUDIO_BLOB_PLAY_FAILED", {
+                            itemId: item && item.id != null ? item.id : undefined,
+                            error: error && error.message ? String(error.message) : "play() rejected"
+                        });
+                    }
+
+                    fallbackToSpeech();
                 });
+            } else if (item.audioBlob) {
+                if (window.TalkToYouTelemetry) {
+                    TalkToYouTelemetry.log("error", "audio", "AUDIO_BLOB_CORRUPTED", {
+                        itemId: item && item.id != null ? item.id : undefined,
+                        error: "AudioBlob corrupted or invalid type"
+                    });
+                }
+
+                speakText(fallbackText, resolve, speechToken);
             } else {
-                speakText(fallbackText, resolve);
+                speakText(fallbackText, resolve, speechToken);
             }
         });
     }
@@ -175,8 +275,31 @@ function getAlarmDisplayText(item) {
  * @param {function(): void} [callback] - Invocado ao término ou em erro de síntese.
  * @returns {void}
  */
-function speakText(text, callback) {
+function speakText(text, callback, generation) {
+    const speechToken = typeof generation === "number"
+        ? generation
+        : beginSpeechGeneration();
+    let settled = false;
+    let timeoutId = null;
+
+    const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (timeoutId !== null) {
+            clearTimeout(timeoutId);
+        }
+        if (typeof callback === 'function') callback();
+    };
+
     try {
+        timeoutId = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            try { window.speechSynthesis.cancel(); } catch (_error) { /* ignore */ }
+            logSpeechTimeout("tts");
+            if (typeof callback === 'function') callback();
+        }, SPEECH_TIMEOUT_MS);
+
         window.speechSynthesis.cancel();
 
         const utterance = new SpeechSynthesisUtterance(text);
@@ -185,8 +308,14 @@ function speakText(text, callback) {
             ? getSpeechLanguage()
             : "pt-BR";
 
-        utterance.rate = 1.0;
-        utterance.pitch = 1.1;
+        const storedRate = parseFloat(localStorage.getItem("talktoyou_rate") || "");
+        const storedPitch = parseFloat(localStorage.getItem("talktoyou_pitch") || "");
+        utterance.rate = Number.isFinite(storedRate)
+            ? Math.min(2.0, Math.max(0.5, storedRate))
+            : 1.0;
+        utterance.pitch = Number.isFinite(storedPitch)
+            ? Math.min(2.0, Math.max(0.5, storedPitch))
+            : 1.1;
 
         const selectedVoiceName = localStorage.getItem('talktoyou_voice');
 
@@ -200,21 +329,37 @@ function speakText(text, callback) {
             }
         }
 
-        utterance.onend = () => {
-            if (typeof callback === 'function') callback();
+        utterance.onend = finish;
+
+        utterance.onerror = (event) => {
+            if (window.TalkToYouTelemetry) {
+                TalkToYouTelemetry.log("error", "tts", "TTS_ERROR", {
+                    error: event && event.error
+                        ? String(event.error)
+                        : "SpeechSynthesis error"
+                });
+            }
+
+            finish();
         };
 
-        utterance.onerror = () => {
-            if (typeof callback === 'function') callback();
-        };
+        if (!isSpeechGenerationCurrent(speechToken)) {
+            finish();
+            return;
+        }
 
         window.speechSynthesis.speak(utterance);
     } catch (error) {
         console.error("Erro ao sintetizar voz:", error);
 
-        if (typeof callback === 'function') {
-            callback();
+        if (window.TalkToYouTelemetry) {
+            TalkToYouTelemetry.log("error", "tts", "TTS_EXCEPTION", {
+                source: "Audio",
+                error: error && error.message ? String(error.message) : String(error)
+            });
         }
+
+        finish();
     }
 }
 
@@ -393,6 +538,12 @@ setInterval(async () => {
         await enqueueAlarms(alarms);
     } catch (error) {
         console.error("Erro no monitor de alarme:", error);
+
+        if (window.TalkToYouTelemetry && typeof TalkToYouTelemetry.captureError === "function") {
+            TalkToYouTelemetry.captureError("Dexie", error, {
+                event: "ALARM_MONITOR_FAILED"
+            });
+        }
     }
 }, 15000);
 
@@ -472,21 +623,33 @@ function stopAlarm() {
 function playCardAudio(audioUrl) {
     if (isPlaying) return;
 
+    const generation = beginSpeechGeneration();
     isPlaying = true;
 
     const audio = new Audio(audioUrl);
+    let settled = false;
 
-    audio.onended = () => {
+    const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        // Só esta reprodução pode estar ativa (trava isPlaying): liberar sempre.
         isPlaying = false;
     };
 
-    audio.onerror = () => {
+    const timeoutId = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        try { audio.pause(); } catch (_error) { /* ignore */ }
+        logSpeechTimeout("audio");
         isPlaying = false;
-    };
+    }, SPEECH_TIMEOUT_MS);
 
-    audio.play().catch(() => {
-        isPlaying = false;
-    });
+    audio.onended = finish;
+
+    audio.onerror = finish;
+
+    audio.play().catch(finish);
 }
 
 
@@ -498,3 +661,7 @@ function playCardAudio(audioUrl) {
 */
 window.getAlarmSpeechText = getAlarmSpeechText;
 window.playSequenceFluida = playSequenceFluida;
+window.beginSpeechGeneration = beginSpeechGeneration;
+window.getSpeechGeneration = getSpeechGeneration;
+window.isSpeechGenerationCurrent = isSpeechGenerationCurrent;
+window.SPEECH_TIMEOUT_MS = SPEECH_TIMEOUT_MS;

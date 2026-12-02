@@ -223,6 +223,10 @@
             🔒 <span data-i18n="menu.privacy">Privacidade</span>
         </a>
 
+        <div class="menu-item" id="btn-open-diagnostics" role="button" tabindex="0">
+            🩺 <span data-i18n="menu.diagnostics">Relatório de Diagnóstico / Logs de Erro</span>
+        </div>
+
         <hr class="menu-separator">
 
         <!--
@@ -232,33 +236,46 @@
         -->
         <div class="menu-config">
             <!--
-                Seletor de idioma.
-
-                O aplicativo detecta o idioma do aparelho inicialmente,
-                mas permite escolha manual pelo responsável/cuidador.
+                Idioma e tamanho dos cards: padrão List Tile + Modal
+                (título, valor atual como subtítulo e seletor em diálogo).
             -->
-            <label for="language-select" data-i18n="menu.language">
-                Idioma do Aplicativo:
-            </label>
+            <button
+                type="button"
+                class="menu-list-tile"
+                id="btn-open-language-picker"
+                aria-haspopup="dialog"
+                aria-controls="language-picker-modal"
+            >
+                <span class="menu-list-tile-icon" aria-hidden="true">🌐</span>
+                <span class="menu-list-tile-body">
+                    <span class="menu-list-tile-title" data-i18n="menu.language">
+                        Idioma do Aplicativo
+                    </span>
+                    <span class="menu-list-tile-subtitle" id="language-current-label">
+                        Português
+                    </span>
+                </span>
+                <span class="menu-list-tile-chevron" aria-hidden="true">›</span>
+            </button>
 
-            <select id="language-select">
-                <option value="pt-BR">Português</option>
-                <option value="en-US">English</option>
-                <option value="es-ES">Español</option>
-            </select>
-
-            <!-- Define o tamanho/quantidade de colunas da prancha -->
-            <label for="grid-config" data-i18n="menu.cardSize">
-                Tamanho dos Cards:
-            </label>
-
-            <select id="grid-config">
-                <option value="auto" data-i18n="grid.auto">Automático (Padrão)</option>
-                <option value="2" data-i18n="grid.large">Grande (Baixa Visão - 2 colunas)</option>
-                <option value="3" data-i18n="grid.medium">Médio (3 colunas)</option>
-                <option value="4" data-i18n="grid.small">Pequeno (4 colunas)</option>
-                <option value="5" data-i18n="grid.mini">Mini (5 colunas)</option>
-            </select>
+            <button
+                type="button"
+                class="menu-list-tile"
+                id="btn-open-grid-picker"
+                aria-haspopup="dialog"
+                aria-controls="grid-picker-modal"
+            >
+                <span class="menu-list-tile-icon" aria-hidden="true">▦</span>
+                <span class="menu-list-tile-body">
+                    <span class="menu-list-tile-title" data-i18n="menu.cardSize">
+                        Tamanho dos Cards
+                    </span>
+                    <span class="menu-list-tile-subtitle" id="grid-current-label">
+                        Médio (3 colunas)
+                    </span>
+                </span>
+                <span class="menu-list-tile-chevron" aria-hidden="true">›</span>
+            </button>
 
             <!-- Voz usada pela síntese de fala do aparelho -->
             <label for="voice-select" data-i18n="menu.voice">
@@ -271,50 +288,84 @@
                 </option>
             </select>
 
+            <div class="voice-slider-group">
+                <label for="voice-rate">
+                    <span data-i18n="menu.voiceRate">Taxa da voz</span>
+                    <output id="voice-rate-value" for="voice-rate">1.0×</output>
+                </label>
+                <input type="range" id="voice-rate" min="0.5" max="2" step="0.1" value="1">
+            </div>
+
+            <div class="voice-slider-group">
+                <label for="voice-pitch">
+                    <span data-i18n="menu.voicePitch">Tom da voz</span>
+                    <output id="voice-pitch-value" for="voice-pitch">1.1×</output>
+                </label>
+                <input type="range" id="voice-pitch" min="0.5" max="2" step="0.1" value="1.1">
+            </div>
+
             <!--
-                Proteção contra toques repetidos.
-
-                Importante para usuários com dificuldade motora.
-                Fica desligada por padrão, pois alguns testadores relataram
-                sensação de atraso no toque quando ativada.
+                Proteção contra toques repetidos (toggle switch).
+                Desligada por padrão para evitar sensação de atraso.
             -->
-            <label class="menu-check-option" for="debounce-config">
-                <input type="checkbox" id="debounce-config">
-
-                <span data-i18n="menu.debounce">
-                    Ativar proteção contra cliques repetidos
+            <label class="menu-toggle-row" for="debounce-config">
+                <span class="menu-toggle-copy">
+                    <span class="menu-toggle-title" data-i18n="menu.debounce">
+                        Ativar proteção contra cliques repetidos
+                    </span>
+                    <small class="menu-help-text" data-i18n="menu.debounceHelp">
+                        Use esta opção apenas quando a pessoa tiver dificuldade motora
+                        e tocar várias vezes sem querer.
+                    </small>
                 </span>
+                <input
+                    type="checkbox"
+                    id="debounce-config"
+                    class="menu-switch-input"
+                    role="switch"
+                >
+                <span class="menu-switch-track" aria-hidden="true"></span>
             </label>
-            <small class="menu-help-text" data-i18n="menu.debounceHelp">
-                Use esta opção apenas quando a pessoa tiver dificuldade motora
-                e tocar várias vezes sem querer.
-            </small>
 
-            <label class="menu-check-option" for="learning-toggle">
-                <input type="checkbox" id="learning-toggle">
-
-                <span data-i18n="learning.menuEnable">
-                    📘 Ativar Aprendizado
+            <!--
+                Módulo Aprender: apenas liga/desliga (sem redirecionar ao jogo).
+                Preferência: localStorage learning_module_enabled.
+            -->
+            <label class="menu-toggle-row" for="learning-toggle">
+                <span class="menu-toggle-copy">
+                    <span class="menu-toggle-title" data-i18n="learning.menuEnable">
+                        📘 Aprender
+                    </span>
+                    <small class="menu-help-text" data-i18n="learning.menuHelp">
+                        Exibe o card Aprender na prancha principal quando ativado.
+                    </small>
                 </span>
+                <input
+                    type="checkbox"
+                    id="learning-toggle"
+                    class="menu-switch-input"
+                    role="switch"
+                >
+                <span class="menu-switch-track" aria-hidden="true"></span>
             </label>
-            <small class="menu-help-text" data-i18n="learning.menuHelp">
-                Habilita atividades simples de aprendizagem comunicacional
-                usando os próprios cards do aplicativo.
-            </small>
 
         </div>
 
         <hr class="menu-separator">
 
         <!--
-            Limpeza dos dados locais.
+            Restauração de fábrica (ação crítica).
 
-            Esta opção é útil para testadores e para corrigir estados locais.
-            Ela não deve ser apresentada como simples "limpar cache", pois
-            pode apagar cards, imagens, áudios e configurações salvas.
+            Posicionada após Backup e Diagnóstico. Exige confirmação no modal
+            antes de apagar personalizações e recarregar a prancha oficial.
         -->
-        <div class="menu-item menu-danger" id="btn-open-clear-data">
-            🧹 <span data-i18n="menu.clearData">Limpar dados do aplicativo</span>
+        <div
+            class="menu-item menu-danger"
+            id="btn-open-factory-reset"
+            role="button"
+            tabindex="0"
+        >
+            ⚠️ <span data-i18n="menu.factoryReset">Restaurar Padrões de Fábrica</span>
         </div>
 
         <!-- Card de apoio ao projeto -->
@@ -358,8 +409,26 @@
     -->
     <main class="board-container" id="main-content" role="main">
         <div id="path-text" data-i18n="board.home">Início</div>
-        <div class="board" id="board-grid" aria-live="polite"></div>
+        <div id="sentence-bar" class="sentence-bar" role="status" aria-live="polite">
+            <span class="sentence-bar-icon" aria-hidden="true">💬</span>
+            <span id="sentence-bar-text" data-i18n="board.phraseHint">Toque nos cards para montar uma frase.</span>
+        </div>
+        <div class="board" id="board-grid"></div>
     </main>
+
+    <div id="learning-feedback" class="learning-feedback" role="status" aria-live="polite" hidden>
+        <span id="learning-feedback-text"></span>
+        <span id="learning-progress-text" class="learning-progress-text"></span>
+        <button
+            type="button"
+            class="btn btn-primary learning-new-challenge"
+            id="btn-learning-new-challenge"
+            data-i18n="learning.newChallenge"
+            hidden
+        >
+            Novo desafio
+        </button>
+    </div>
 
     <!--
         Canvas técnico usado para redimensionamento/processamento de imagens.
@@ -615,58 +684,200 @@
 
     <!--
         ============================================================
-        MODAL DE LIMPEZA DE DADOS
+        MODAL DE RELATÓRIO DE DIAGNÓSTICO / TELEMETRIA LOCAL
 
-        Usado para apagar dados locais do aparelho.
-        A mensagem reforça a necessidade de backup antes da limpeza.
+        Exibe resumo técnico Offline-First (sem dados pessoais)
+        e permite compartilhar/copiar o relatório para suporte.
         ============================================================
     -->
     <div
-        id="clear-data-modal"
+        id="diagnostics-modal"
         class="modal"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="clear-data-title"
+        aria-labelledby="diagnostics-title"
     >
-        <h2 id="clear-data-title" data-i18n="clearData.title">
-            Limpar dados do aplicativo
+        <h2 id="diagnostics-title" data-i18n="diagnostics.title">
+            Relatório de Diagnóstico / Logs de Erro
         </h2>
 
-        <p data-i18n="clearData.warning">
-            Atenção: esta ação apagará os cards, imagens, áudios gravados,
-            configurações e demais dados salvos neste aparelho.
+        <p data-i18n="diagnostics.intro">
+            Relatório técnico local deste aparelho. Nenhum dado pessoal de cards,
+            contatos ou áudios é incluído neste relatório.
         </p>
 
-        <p data-i18n="clearData.backupAdvice">
-            Antes de continuar, é recomendado exportar um backup da prancha.
-            Assim será possível restaurar os cards depois, se necessário.
-        </p>
+        <div id="diagnostics-summary" class="diagnostics-summary" aria-live="polite">
+            <!-- Preenchido dinamicamente pelo telemetry-service.js -->
+        </div>
+
+        <label class="diagnostics-label" for="diagnostics-report-text" data-i18n="diagnostics.reportLabel">
+            Conteúdo do relatório
+        </label>
+        <textarea
+            id="diagnostics-report-text"
+            class="diagnostics-textarea"
+            readonly
+            spellcheck="false"
+            aria-readonly="true"
+            rows="18"
+        ></textarea>
 
         <button
             type="button"
             class="btn btn-primary"
-            id="btn-clear-export-backup"
-            data-i18n="clearData.backupButton"
+            id="btn-copy-diagnostics"
+            data-i18n="diagnostics.copy"
         >
-            📤 Fazer backup antes
+            📋 Copiar Diagnóstico
+        </button>
+
+        <button
+            type="button"
+            class="btn btn-secondary"
+            id="btn-share-diagnostics"
+            data-i18n="diagnostics.share"
+        >
+            📲 Compartilhar Log
+        </button>
+
+        <button
+            type="button"
+            class="btn btn-secondary"
+            id="btn-export-diagnostics"
+            data-i18n="diagnostics.export"
+        >
+            💾 Exportar TXT
         </button>
 
         <button
             type="button"
             class="btn btn-danger"
-            id="btn-confirm-clear-data"
-            data-i18n="clearData.confirmButton"
+            id="btn-clear-diagnostics"
+            data-i18n="diagnostics.clear"
         >
-            🧹 Apagar dados deste aparelho
+            🗑️ Limpar Histórico
         </button>
 
         <button
             type="button"
             class="btn btn-secondary btn-close-modal"
-            data-i18n="modal.cancel"
+            data-i18n="modal.close"
         >
-            CANCELAR
+            FECHAR
         </button>
+    </div>
+
+    <!--
+        ============================================================
+        MODAIS DE PREFERÊNCIA (List Tile → Dialog)
+        Idioma e tamanho dos cards — Escape fecha via app.js.
+        ============================================================
+    -->
+    <div
+        id="language-picker-modal"
+        class="modal modal-centered"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="language-picker-title"
+    >
+        <div class="picker-sheet">
+            <h2 id="language-picker-title" data-i18n="menu.language">
+                Idioma do Aplicativo
+            </h2>
+            <div
+                id="language-picker-options"
+                class="picker-options"
+                role="listbox"
+                aria-labelledby="language-picker-title"
+            >
+                <!-- Opções preenchidas dinamicamente pelo app.js -->
+            </div>
+            <button
+                type="button"
+                class="btn btn-secondary btn-close-modal"
+                data-i18n="modal.close"
+            >
+                FECHAR
+            </button>
+        </div>
+    </div>
+
+    <div
+        id="grid-picker-modal"
+        class="modal modal-centered"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="grid-picker-title"
+    >
+        <div class="picker-sheet">
+            <h2 id="grid-picker-title" data-i18n="menu.cardSize">
+                Tamanho dos Cards
+            </h2>
+            <div
+                id="grid-picker-options"
+                class="picker-options"
+                role="listbox"
+                aria-labelledby="grid-picker-title"
+            >
+                <!-- Opções preenchidas dinamicamente pelo app.js -->
+            </div>
+            <button
+                type="button"
+                class="btn btn-secondary btn-close-modal"
+                data-i18n="modal.close"
+            >
+                FECHAR
+            </button>
+        </div>
+    </div>
+
+    <!--
+        ============================================================
+        MODAL DE RESET DE FÁBRICA
+
+        Confirmação obrigatória antes de apagar personalizações e
+        recarregar os cards oficiais. Fecha com Cancelar, clique fora
+        ou Escape (closeModals no app.js).
+        ============================================================
+    -->
+    <div
+        id="factory-reset-modal"
+        class="modal modal-centered"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="factory-reset-title"
+        aria-describedby="factory-reset-message"
+    >
+        <div class="picker-sheet">
+            <h2 id="factory-reset-title" data-i18n="factoryReset.title">
+                Atenção: Redefinir Aplicativo
+            </h2>
+
+            <p id="factory-reset-message" data-i18n="factoryReset.message">
+                ATENÇÃO: Tudo o que foi modificado ou adicionado por você
+                (cards personalizados, áudios gravados, fotos e configurações)
+                será apagado e o aplicativo voltará ao estado original de fábrica.
+                Deseja prosseguir?
+            </p>
+
+            <button
+                type="button"
+                class="btn btn-secondary btn-close-modal"
+                id="btn-cancel-factory-reset"
+                data-i18n="factoryReset.cancel"
+            >
+                Cancelar
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-danger"
+                id="btn-confirm-factory-reset"
+                data-i18n="factoryReset.confirm"
+            >
+                Sim, Restaurar
+            </button>
+        </div>
     </div>
 
     <!--
@@ -674,22 +885,27 @@
         SCRIPTS
 
         Ordem obrigatória:
-        1. dexie-setup.js   -> banco local
-        2. audio-service.js -> áudio e fala
-        3. pdf-service.js   -> PDF
-        4. i18n.js          -> idiomas
-        5. app.js           -> aplicação principal
+        1. version.js          -> versões técnicas
+        2. telemetry-service.js -> logs/métricas locais (antes do restante)
+        3. dexie-setup.js      -> banco local
+        4. audio-service.js    -> áudio e fala
+        5. pdf-service.js      -> PDF
+        6. i18n.js             -> idiomas
+        7. learning-service.js -> módulo Aprender
+        8. app.js              -> aplicação principal
 
         i18n.js precisa vir antes do app.js para que o app.js consiga
         consultar idioma, textos e configurações de voz.
         ============================================================
     -->
 <script src="js/version.js"></script>
+<script src="js/telemetry-service.js"></script>
 <script src="js/dexie-setup.js"></script>
 <script src="js/audio-service.js"></script>
 <script src="js/pdf-service.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/learning-service.js"></script>
+<script src="js/feature-help-metadata.js"></script>
 <script src="js/app.js"></script>    
 <!--
     ============================================================

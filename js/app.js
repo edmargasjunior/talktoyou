@@ -8,6 +8,23 @@
  * @motivation Desenvolvido como produto técnico/científico para o projeto de Mestrado, motivado pela necessidade de fornecer uma solução de CAA 100% local-first, gratuita, personalizável e acessível para famílias, terapeutas e usuários com severas restrições na fala, garantindo total privacidade dos dados através de armazenamento estritamente local (IndexedDB/Dexie).
  */
 
+/*
+======================================================================
+Fluxo de bootstrap (por quê este arquivo é o orquestrador):
+
+  version → telemetry → dexie → audio/pdf/i18n/learning → feature-help → app
+
+1) Preferências locais (idioma, grid, debounce, learning_module_enabled)
+2) Dexie pronto + seed oficial (sem apagar personalização)
+3) loadBoard(0) renderiza a raiz
+4) Card virtual Aprender só se o toggle estiver ligado
+
+Este módulo concentra UI de propósito: o PWA não usa framework de rotas.
+Refatorar em vários arquivos exige plano separado (risco alto de regressão CAA).
+Diagramas: docs/arquitetura_fluxos.md
+======================================================================
+*/
+
 /* ----------------------------------------------------------------------
    1. ESTADO GLOBAL DA INTERFACE
 
@@ -25,6 +42,84 @@ let currentImageBase64 = null;
 let synth = window.speechSynthesis;
 let voices = [];
 let isBusy = false;
+
+/**
+ * @description Sanitiza telefone para discagem `tel:` (dígitos e `+` inicial opcional).
+ * @param {*} raw - Valor bruto do cadastro, backup ou card.
+ * @returns {string|null} Número sanitizado ou null se vazio/sem dígitos.
+ */
+function sanitizePhoneNumber(raw) {
+    if (raw == null) return null;
+    const trimmed = String(raw).trim();
+    if (!trimmed) return null;
+    const hasPlusPrefix = trimmed.startsWith("+");
+    const digits = trimmed.replace(/[^0-9]/g, "");
+    if (!digits) return null;
+    return hasPlusPrefix ? `+${digits}` : digits;
+}
+
+/**
+ * @description Indica card de telefone/emergência (tipos atuais e legado `phone`).
+ * @param {object} item - Item da prancha.
+ * @returns {boolean}
+ */
+function isEmergencyPhoneItem(item) {
+    return Boolean(item && (item.type === "emergency-phone" || item.type === "phone"));
+}
+
+/**
+ * @description Exibe aviso visual temporário (toast) sem bloquear a prancha.
+ * @param {string} message - Texto já localizado.
+ * @returns {void}
+ */
+function showAppToast(message) {
+    let toast = document.getElementById("app-toast");
+    if (!toast) {
+        toast = document.createElement("div");
+        toast.id = "app-toast";
+        toast.className = "app-toast";
+        toast.setAttribute("role", "status");
+        toast.setAttribute("aria-live", "polite");
+        document.body.appendChild(toast);
+    }
+    toast.textContent = message;
+    toast.classList.add("is-visible");
+    if (toast._talkToYouTimer) {
+        clearTimeout(toast._talkToYouTimer);
+    }
+    toast._talkToYouTimer = setTimeout(() => {
+        toast.classList.remove("is-visible");
+    }, 4500);
+}
+
+/**
+ * @description Atualiza a barra de frase visível (role=status) com a frase composta.
+ * @param {string} phrase - Frase exibida (rótulos na ordem falada).
+ * @param {boolean} [speaking=false] - Indica fala em andamento.
+ * @returns {void}
+ */
+function updateSentenceBar(phrase, speaking = false) {
+    const bar = document.getElementById("sentence-bar");
+    const text = document.getElementById("sentence-bar-text");
+    if (!bar || !text) return;
+    const value = String(phrase || "").trim();
+    text.textContent = value || getText("board.phraseHint");
+    bar.classList.toggle("is-speaking", Boolean(speaking && value));
+}
+
+/**
+ * @description Monta a frase visível a partir da sequência (pasta só entra se composeMode).
+ * @param {Array<object>} sequence - Sequência de fala do clique.
+ * @returns {string}
+ */
+function buildSentenceBarPhrase(sequence) {
+    if (!Array.isArray(sequence)) return "";
+    return sequence
+        .filter((item) => item && (item.type !== "folder" || item.composeMode === true))
+        .map((item) => getDisplayLabel(item))
+        .join(" ")
+        .trim();
+}
 let lastFocusedElement = null;
 
 /** @type {HTMLElement|null} Modal com focus trap ativo. */
@@ -62,10 +157,10 @@ let currentEditOriginalLabelValue = "";
    criada pelo usuário.
 ---------------------------------------------------------------------- */
 const VERSION_INFO = window.TalkToYouVersion || {
-    APP_VERSION: "1.0.0",
+    APP_VERSION: "1.2.0",
     CACHE_VERSION: "1",
-    SEED_VERSION: "1.0.0",
-    DB_SCHEMA_VERSION: 1
+    SEED_VERSION: "1.0.1",
+    DB_SCHEMA_VERSION: 4
 };
 
 const APP_RUNTIME_VERSION = VERSION_INFO.APP_VERSION;
@@ -100,6 +195,10 @@ document.addEventListener("DOMContentLoaded", initializeApplication);
  */
 async function initializeApplication() {
     try {
+        if (window.TalkToYouTelemetry) {
+            TalkToYouTelemetry.init();
+        }
+
         bindInterfaceEvents();
         configureAndroidBackButton();
         configureItemTypeBehavior();
@@ -131,7 +230,20 @@ registerApplicationVersion();
     Importante:
     Cards personalizados do usuário não são apagados nem traduzidos.
 */
-await seedInitialData();
+        const seedStartedAt = (typeof performance !== "undefined" && performance.now)
+            ? performance.now()
+            : Date.now();
+
+        await seedInitialData();
+
+        if (window.TalkToYouTelemetry) {
+            const seedEndedAt = (typeof performance !== "undefined" && performance.now)
+                ? performance.now()
+                : Date.now();
+            TalkToYouTelemetry.markDbSeed(seedEndedAt - seedStartedAt);
+            await TalkToYouTelemetry.refreshItemsCount();
+        }
+
         /*
             Inicializa o módulo Aprender de forma isolada.
             O módulo recebe apenas funções seguras de leitura.
@@ -158,10 +270,22 @@ await seedInitialData();
 
         loadGridPreference();
         loadDebouncePreference();
+        loadVoiceRatePitchPreferences();
 
         await loadBoard(0);
+
+        if (window.TalkToYouTelemetry) {
+            TalkToYouTelemetry.markBootEnd();
+        }
     } catch (error) {
         console.error("Erro crítico na inicialização do TalkToYou:", error);
+
+        if (window.TalkToYouTelemetry) {
+            TalkToYouTelemetry.log("error", "boot", "STARTUP_ERROR", {
+                error: error && error.message ? String(error.message) : String(error)
+            });
+            TalkToYouTelemetry.markBootEnd();
+        }
 
         alert(
             getText("messages.startupError") + "\n\n" +
@@ -346,9 +470,14 @@ function bindInterfaceEvents() {
     bindClick("btn-save-item", saveCRUDItem);
     bindClick("btn-delete", deleteItem);
 
-    bindClick("btn-open-clear-data", () => openModal("clear-data"));
-    bindClick("btn-clear-export-backup", exportarPrancha);
-    bindClick("btn-confirm-clear-data", clearApplicationData);
+    bindClick("btn-open-factory-reset", () => openModal("factory-reset"));
+    bindClick("btn-confirm-factory-reset", restoreFactoryDefaults);
+
+    bindClick("btn-open-diagnostics", () => openModal("diagnostics"));
+    bindClick("btn-copy-diagnostics", copyDiagnosticsReport);
+    bindClick("btn-share-diagnostics", shareDiagnosticsReport);
+    bindClick("btn-export-diagnostics", exportDiagnosticsReport);
+    bindClick("btn-clear-diagnostics", clearDiagnosticsLogs);
 
     document.querySelectorAll(".btn-close-modal").forEach((button) => {
         button.addEventListener("click", closeModals);
@@ -359,10 +488,25 @@ function bindInterfaceEvents() {
         gridConfig.addEventListener("change", () => updateGridLayout(gridConfig.value));
     }
 
+    bindClick("btn-open-language-picker", openLanguagePickerModal);
+    bindClick("btn-open-grid-picker", openGridPickerModal);
+
     const voiceSelect = document.getElementById("voice-select");
     if (voiceSelect) {
         voiceSelect.addEventListener("change", saveVoicePreference);
     }
+
+    ["voice-rate", "voice-pitch"].forEach((inputId) => {
+        const input = document.getElementById(inputId);
+        if (input) {
+            input.addEventListener("input", saveVoiceRatePitchPreferences);
+            input.addEventListener("change", saveVoiceRatePitchPreferences);
+        }
+    });
+    bindClick("btn-learning-new-challenge", async () => {
+        hideLearningFeedback();
+        await renderLearningConfigScreen();
+    });
 
     const debounceConfig = document.getElementById("debounce-config");
     if (debounceConfig) {
@@ -372,18 +516,20 @@ function bindInterfaceEvents() {
     /*
     ============================================================
     Módulo Aprender
-    
-    Toggle responsável por ativar/desativar o módulo de
-    aprendizagem comunicacional assistida.
+
+    Toggle liga/desliga apenas (learning_module_enabled).
+    Não redireciona ao jogo; o card aparece na prancha raiz.
     ============================================================
     */
     const learningToggle = document.getElementById("learning-toggle");
-    
+
     if (learningToggle && window.TalkToYouLearning) {
         learningToggle.checked = TalkToYouLearning.isEnabled();
-    
+        learningToggle.setAttribute("aria-checked", String(learningToggle.checked));
+
         learningToggle.addEventListener("change", async () => {
             TalkToYouLearning.setEnabled(learningToggle.checked);
+            learningToggle.setAttribute("aria-checked", String(learningToggle.checked));
             await loadBoard(currentParentId);
         });
     }
@@ -471,8 +617,74 @@ function saveVoicePreference() {
 }
 
 /**
- * @description Aplica colunas da grade da prancha e persiste preferência em localStorage.
- * @param {string} value - auto, 2, 3, 4 ou 5 (colunas fixas).
+ * @description Lê taxa/tom salvos (0.5–2.0) e sincroniza os sliders de Configurações.
+ * @returns {void}
+ */
+function loadVoiceRatePitchPreferences() {
+    const rateInput = document.getElementById("voice-rate");
+    const pitchInput = document.getElementById("voice-pitch");
+    const rate = parseFloat(localStorage.getItem("talktoyou_rate") || "");
+    const pitch = parseFloat(localStorage.getItem("talktoyou_pitch") || "");
+
+    if (rateInput) {
+        rateInput.value = String(Number.isFinite(rate) ? Math.min(2, Math.max(0.5, rate)) : 1.0);
+    }
+    if (pitchInput) {
+        pitchInput.value = String(Number.isFinite(pitch) ? Math.min(2, Math.max(0.5, pitch)) : 1.1);
+    }
+    updateVoiceRatePitchOutputs();
+}
+
+/**
+ * @description Atualiza os valores exibidos ao lado dos sliders de taxa/tom.
+ * @returns {void}
+ */
+function updateVoiceRatePitchOutputs() {
+    const rateInput = document.getElementById("voice-rate");
+    const pitchInput = document.getElementById("voice-pitch");
+    const rateOutput = document.getElementById("voice-rate-value");
+    const pitchOutput = document.getElementById("voice-pitch-value");
+
+    if (rateInput && rateOutput) {
+        rateOutput.textContent = `${Number(rateInput.value).toFixed(1)}×`;
+    }
+    if (pitchInput && pitchOutput) {
+        pitchOutput.textContent = `${Number(pitchInput.value).toFixed(1)}×`;
+    }
+}
+
+/**
+ * @description Persiste taxa/tom dos sliders nas chaves reservadas do PWA.
+ * @returns {void}
+ */
+function saveVoiceRatePitchPreferences() {
+    const rateInput = document.getElementById("voice-rate");
+    const pitchInput = document.getElementById("voice-pitch");
+
+    if (rateInput) {
+        localStorage.setItem("talktoyou_rate", String(rateInput.value));
+    }
+    if (pitchInput) {
+        localStorage.setItem("talktoyou_pitch", String(pitchInput.value));
+    }
+    updateVoiceRatePitchOutputs();
+}
+
+/**
+ * @description Opções de tamanho da grade (valor → chave i18n).
+ * @type {Array<{ value: string, i18nKey: string }>}
+ */
+const GRID_SIZE_OPTIONS = [
+    { value: "auto", i18nKey: "grid.auto" },
+    { value: "2", i18nKey: "grid.large" },
+    { value: "3", i18nKey: "grid.medium" },
+    { value: "4", i18nKey: "grid.small" },
+    { value: "5", i18nKey: "grid.mini" }
+];
+
+/**
+ * @description Atualiza CSS da grade e persiste preferência; sincroniza subtítulo do List Tile.
+ * @param {string} value - auto | 2 | 3 | 4 | 5.
  * @returns {void}
  * @throws {Error} Não propaga exceções.
  */
@@ -491,6 +703,32 @@ function updateGridLayout(value) {
     }
 
     localStorage.setItem("talktoyou_grid_pref", value);
+    updateGridPreferenceSubtitle(value);
+}
+
+/**
+ * @description Rótulo i18n do tamanho de card atual.
+ * @param {string} [value] - Preferência; se omitida, lê localStorage.
+ * @returns {string}
+ * @throws {Error} Não propaga exceções.
+ */
+function getGridPreferenceLabel(value) {
+    const preference = value || localStorage.getItem("talktoyou_grid_pref") || "auto";
+    const option = GRID_SIZE_OPTIONS.find((item) => item.value === preference);
+    return getText(option ? option.i18nKey : "grid.auto");
+}
+
+/**
+ * @description Atualiza o subtítulo do List Tile de tamanho dos cards.
+ * @param {string} [value] - Preferência atual.
+ * @returns {void}
+ * @throws {Error} Não propaga exceções.
+ */
+function updateGridPreferenceSubtitle(value) {
+    const label = document.getElementById("grid-current-label");
+    if (label) {
+        label.textContent = getGridPreferenceLabel(value);
+    }
 }
 
 /**
@@ -510,6 +748,148 @@ function loadGridPreference() {
 }
 
 /**
+ * @description Abre o modal centralizado de seleção de idioma.
+ * @returns {void}
+ * @throws {Error} Não propaga exceções.
+ */
+function openLanguagePickerModal() {
+    lastFocusedElement = document.activeElement;
+
+    const menu = document.getElementById("side-menu");
+    if (menu && menu.classList.contains("open")) {
+        toggleMenu();
+    }
+
+    document.querySelectorAll(".modal").forEach((modal) => {
+        modal.style.display = "none";
+    });
+    detachModalFocusTrap();
+
+    renderLanguagePickerOptions();
+    showModal("language-picker-modal");
+}
+
+/**
+ * @description Abre o modal centralizado de tamanho dos cards.
+ * @returns {void}
+ * @throws {Error} Não propaga exceções.
+ */
+function openGridPickerModal() {
+    lastFocusedElement = document.activeElement;
+
+    const menu = document.getElementById("side-menu");
+    if (menu && menu.classList.contains("open")) {
+        toggleMenu();
+    }
+
+    document.querySelectorAll(".modal").forEach((modal) => {
+        modal.style.display = "none";
+    });
+    detachModalFocusTrap();
+
+    renderGridPickerOptions();
+    showModal("grid-picker-modal");
+}
+
+/**
+ * @description Monta botões de idioma no modal (pt / en / es) com estado selecionado.
+ * @returns {void}
+ * @throws {Error} Não propaga exceções.
+ */
+function renderLanguagePickerOptions() {
+    const container = document.getElementById("language-picker-options");
+    if (!container || !window.TalkToYouI18n) return;
+
+    const current = TalkToYouI18n.getCurrentLanguage();
+    container.innerHTML = "";
+
+    Object.values(TalkToYouI18n.SUPPORTED_LANGUAGES).forEach((language) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "picker-option" + (language.code === current ? " is-selected" : "");
+        button.setAttribute("role", "option");
+        button.setAttribute("aria-selected", String(language.code === current));
+        button.dataset.value = language.code;
+
+        const text = document.createElement("span");
+        text.textContent = language.label;
+
+        const check = document.createElement("span");
+        check.className = "picker-option-check";
+        check.setAttribute("aria-hidden", "true");
+        check.textContent = "✓";
+
+        button.appendChild(text);
+        button.appendChild(check);
+
+        button.addEventListener("click", () => {
+            TalkToYouI18n.changeLanguage(language.code);
+            updateLanguagePreferenceSubtitle();
+            closeModals();
+        });
+
+        container.appendChild(button);
+    });
+}
+
+/**
+ * @description Monta opções de tamanho de card no modal com estado selecionado.
+ * @returns {void}
+ * @throws {Error} Não propaga exceções.
+ */
+function renderGridPickerOptions() {
+    const container = document.getElementById("grid-picker-options");
+    if (!container) return;
+
+    const current = localStorage.getItem("talktoyou_grid_pref") || "auto";
+    container.innerHTML = "";
+
+    GRID_SIZE_OPTIONS.forEach((option) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "picker-option" + (option.value === current ? " is-selected" : "");
+        button.setAttribute("role", "option");
+        button.setAttribute("aria-selected", String(option.value === current));
+        button.dataset.value = option.value;
+
+        const text = document.createElement("span");
+        text.textContent = getText(option.i18nKey);
+
+        const check = document.createElement("span");
+        check.className = "picker-option-check";
+        check.setAttribute("aria-hidden", "true");
+        check.textContent = "✓";
+
+        button.appendChild(text);
+        button.appendChild(check);
+
+        button.addEventListener("click", () => {
+            updateGridLayout(option.value);
+            closeModals();
+        });
+
+        container.appendChild(button);
+    });
+}
+
+/**
+ * @description Sincroniza subtítulo do List Tile de idioma com a preferência atual.
+ * @returns {void}
+ * @throws {Error} Não propaga exceções.
+ */
+function updateLanguagePreferenceSubtitle() {
+    if (window.TalkToYouI18n && typeof TalkToYouI18n.updateLanguagePreferenceUI === "function") {
+        TalkToYouI18n.updateLanguagePreferenceUI();
+        return;
+    }
+
+    const label = document.getElementById("language-current-label");
+    if (!label || !window.TalkToYouI18n) return;
+    const config = TalkToYouI18n.getLanguageConfig(TalkToYouI18n.getCurrentLanguage());
+    label.textContent = config.label || TalkToYouI18n.getCurrentLanguage();
+}
+
+/**
  * @description Salva a preferência de proteção contra toques repetidos (debounce) no localStorage.
  * @returns {void}
  * @throws {Error} Não propaga exceções.
@@ -520,6 +900,7 @@ function toggleDebounce() {
     if (!checkbox) return;
 
     localStorage.setItem("talktoyou_debounce", String(checkbox.checked));
+    checkbox.setAttribute("aria-checked", String(checkbox.checked));
 }
 
 /**
@@ -533,6 +914,7 @@ function loadDebouncePreference() {
 
     if (checkbox) {
         checkbox.checked = preference;
+        checkbox.setAttribute("aria-checked", String(preference));
     }
 }
 
@@ -551,6 +933,10 @@ function loadDebouncePreference() {
  * @throws {Error} Não propaga; erros de Dexie podem aparecer no console.
  */
 async function loadBoard(parentId = 0) {
+    const boardStartedAt = (typeof performance !== "undefined" && performance.now)
+        ? performance.now()
+        : Date.now();
+
     currentParentId = parentId;
 
     isLearningScreen = false;
@@ -560,6 +946,7 @@ async function loadBoard(parentId = 0) {
     }
 
     hideLearningFolderBar();
+    hideLearningFeedback();
 
     const grid = document.getElementById("board-grid");
     const backBtn = document.getElementById("header-back");
@@ -599,12 +986,38 @@ async function loadBoard(parentId = 0) {
                 ${getText("board.empty")}
             </div>
         `;
+
+        if (window.TalkToYouTelemetry) {
+            const boardEndedAt = (typeof performance !== "undefined" && performance.now)
+                ? performance.now()
+                : Date.now();
+            TalkToYouTelemetry.markLoadBoard(boardEndedAt - boardStartedAt, parentId);
+        }
         return;
     }
 
     items.forEach((item) => {
-        grid.appendChild(createCardElement(item));
+        try {
+            if (!item || typeof item !== "object") {
+                throw new Error("invalid_board_item");
+            }
+            grid.appendChild(createCardElement(item));
+        } catch (itemError) {
+            if (window.TalkToYouTelemetry) {
+                TalkToYouTelemetry.log("error", "board", "BOARD_ITEM_SKIPPED", {
+                    itemId: item && item.id != null ? item.id : undefined,
+                    error: itemError && itemError.message ? String(itemError.message) : "render_failed"
+                });
+            }
+        }
     });
+
+    if (window.TalkToYouTelemetry) {
+        const boardEndedAt = (typeof performance !== "undefined" && performance.now)
+            ? performance.now()
+            : Date.now();
+        TalkToYouTelemetry.markLoadBoard(boardEndedAt - boardStartedAt, parentId);
+    }
 }
 
 /**
@@ -638,10 +1051,15 @@ function createCardElement(item, interaction = {}) {
     const displayLabel = getDisplayLabel(item);
     const card = document.createElement("div");
 
-    card.className = `card ${item.type === "folder" ? "is-folder" : ""} ${item.type === "emergency-phone" ? "is-emergency-phone" : ""}`.trim();
+    card.className = `card ${item.type === "folder" ? "is-folder" : ""} ${isEmergencyPhoneItem(item) ? "is-emergency-phone" : ""}`.trim();
     card.tabIndex = 0;
     card.setAttribute("role", "button");
-    card.setAttribute("aria-label", displayLabel);
+    const actionHint = item.type === "folder"
+        ? getText("board.openFolderHint")
+        : isEmergencyPhoneItem(item)
+            ? getText("board.callHint")
+            : getText("board.selectCardHint");
+    card.setAttribute("aria-label", actionHint ? `${displayLabel}, ${actionHint}` : displayLabel);
 
     const activateCard = typeof interaction.onClick === "function"
         ? interaction.onClick
@@ -672,11 +1090,13 @@ function createCardElement(item, interaction = {}) {
         preservadas.
     */
     image.src = getCardVisualImage(item, displayLabel);
-    image.alt = displayLabel;
+    image.alt = "";
+    image.setAttribute("aria-hidden", "true");
 
     const label = document.createElement("div");
     label.className = "card-label";
     label.textContent = displayLabel;
+    label.setAttribute("aria-hidden", "true");
 
     card.appendChild(image);
     card.appendChild(label);
@@ -720,6 +1140,38 @@ async function handleCardClick(item) {
     }
 
 
+    /*
+    ============================================================
+    Emergência (P-18 + P-20): discagem imediata e imune ao debounce.
+    A fala é disparada sem await; o debounce motor nunca bloqueia o tel:.
+    ============================================================
+    */
+    if (isEmergencyPhoneItem(item)) {
+        const sanitized = sanitizePhoneNumber(item.telephone);
+        updateSentenceBar(buildSentenceBarPhrase([item]), Boolean(sanitized));
+
+        if (!sanitized) {
+            const label = getDisplayLabel(item);
+            const message = getText("messages.emergencyMissingPhone").replace("{label}", label);
+            showAppToast(message);
+            if (typeof speakText === "function") {
+                speakText(message, () => updateSentenceBar(buildSentenceBarPhrase([item]), false));
+            }
+            return;
+        }
+
+        if (typeof playSequenceFluida === "function") {
+            const speechPromise = playSequenceFluida([item]);
+            if (speechPromise && typeof speechPromise.then === "function") {
+                const done = () => updateSentenceBar(buildSentenceBarPhrase([item]), false);
+                speechPromise.then(done, done);
+            }
+        }
+
+        window.location.href = "tel:" + sanitized;
+        return;
+    }
+
     const useDebounce = localStorage.getItem("talktoyou_debounce") === "true";
 
     if (useDebounce && isBusy) return;
@@ -727,6 +1179,8 @@ async function handleCardClick(item) {
     if (useDebounce) {
         isBusy = true;
     }
+
+    let speechToken = null;
 
     try {
         if (item.type === "folder") {
@@ -753,20 +1207,36 @@ async function handleCardClick(item) {
 
         sequence.push(item);
 
+        updateSentenceBar(buildSentenceBarPhrase(sequence), true);
+        speechToken = typeof beginSpeechGeneration === "function"
+            ? beginSpeechGeneration()
+            : null;
+
         if (typeof playSequenceFluida === "function") {
-            await playSequenceFluida(sequence);
+            await playSequenceFluida(sequence, speechToken);
         }
 
-        if (item.type === "emergency-phone" && item.telephone) {
-            window.location.href = "tel:" + item.telephone;
-        }
+        updateSentenceBar(buildSentenceBarPhrase(sequence), false);
     } catch (error) {
         console.error("Erro ao executar clique no card:", error);
+        updateSentenceBar("", false);
     } finally {
-        if (useDebounce) {
-            setTimeout(() => {
-                isBusy = false;
-            }, 1200);
+        if (useDebounce && speechToken !== null) {
+            let observedToken = speechToken;
+            const releaseWhenCurrent = () => {
+                const current = typeof getSpeechGeneration === "function"
+                    ? getSpeechGeneration()
+                    : observedToken;
+                if (observedToken === null || current === observedToken) {
+                    isBusy = false;
+                    return;
+                }
+                // Fala mais recente assumiu o estado: adota o novo token e
+                // aguarda uma nova janela de debounce antes de liberar.
+                observedToken = current;
+                setTimeout(releaseWhenCurrent, 1200);
+            };
+            setTimeout(releaseWhenCurrent, 1200);
         }
     }
 }
@@ -931,16 +1401,17 @@ function handleGlobalEscapeKey(event) {
         return;
     }
 
-    const menu = document.getElementById("side-menu");
-
-    if (menu && menu.classList.contains("open")) {
-        toggleMenu();
+    // Preferência: fechar diálogo aberto antes do menu lateral.
+    if (getOpenModalElement()) {
+        closeModals();
         event.preventDefault();
         return;
     }
 
-    if (getOpenModalElement()) {
-        closeModals();
+    const menu = document.getElementById("side-menu");
+
+    if (menu && menu.classList.contains("open")) {
+        toggleMenu();
         event.preventDefault();
     }
 }
@@ -972,8 +1443,8 @@ function closeModals() {
 }
 
 /**
- * @description Abre modais do app (add, edit, manage, clear-data) com foco acessível.
- * @param {string} mode - add | edit | manage | clear-data.
+ * @description Abre modais do app (add, edit, manage, factory-reset, diagnostics) com foco acessível.
+ * @param {string} mode - add | edit | manage | factory-reset | diagnostics.
  * @param {number|null} [itemId=null] - ID do item em modo edit.
  * @returns {Promise<void>}
  * @throws {Error} Não propaga exceções.
@@ -989,8 +1460,13 @@ async function openModal(mode, itemId = null) {
         toggleMenu();
     }
 
-    if (mode === "clear-data") {
-        showModal("clear-data-modal", "btn-clear-export-backup");
+    if (mode === "factory-reset" || mode === "clear-data") {
+        showModal("factory-reset-modal", "btn-cancel-factory-reset");
+        return;
+    }
+
+    if (mode === "diagnostics") {
+        await openDiagnosticsModal();
         return;
     }
 
@@ -1044,6 +1520,15 @@ function showModal(modalId, focusElementId = null) {
     modal.style.display = "flex";
     attachModalFocusTrap(modal);
 
+    if (modal.classList.contains("modal-centered") && !modal.dataset.backdropBound) {
+        modal.dataset.backdropBound = "1";
+        modal.addEventListener("click", (event) => {
+            if (event.target === modal) {
+                closeModals();
+            }
+        });
+    }
+
     const focusTargetId = focusElementId || modal.querySelector(
         "button, [href], input, select, textarea, [tabindex]:not([tabindex=\"-1\"])"
     )?.id;
@@ -1052,6 +1537,11 @@ function showModal(modalId, focusElementId = null) {
         setTimeout(() => {
             document.getElementById(focusTargetId)?.focus();
         }, 100);
+    } else {
+        const firstOption = modal.querySelector(".picker-option");
+        if (firstOption) {
+            setTimeout(() => firstOption.focus(), 100);
+        }
     }
 }
 
@@ -1075,6 +1565,140 @@ function openDonationModal() {
 
     detachModalFocusTrap();
     showModal("donation-modal", "btn-copy-pix-modal");
+}
+
+/**
+ * @description Abre o modal de relatório de diagnóstico local.
+ * @returns {Promise<void>}
+ */
+async function openDiagnosticsModal() {
+    if (!window.TalkToYouTelemetry) {
+        alert(getText("diagnostics.unavailable"));
+        return;
+    }
+
+    try {
+        const summary = document.getElementById("diagnostics-summary");
+        if (summary) {
+            summary.innerHTML = await TalkToYouTelemetry.buildReportSummaryHtml();
+        }
+
+        const reportField = document.getElementById("diagnostics-report-text");
+        if (reportField) {
+            reportField.value = await TalkToYouTelemetry.buildReportText();
+        }
+    } catch (error) {
+        console.error("Erro ao montar relatório de diagnóstico:", error);
+        if (window.TalkToYouTelemetry && typeof TalkToYouTelemetry.captureError === "function") {
+            TalkToYouTelemetry.captureError("UI", error, { event: "OPEN_DIAGNOSTICS_FAILED" });
+        }
+    }
+
+    showModal("diagnostics-modal", "btn-copy-diagnostics");
+}
+
+/**
+ * @description Compartilha o relatório via Web Share API (fallback: copiar).
+ * @returns {Promise<void>}
+ */
+async function shareDiagnosticsReport() {
+    if (!window.TalkToYouTelemetry) {
+        alert(getText("diagnostics.unavailable"));
+        return;
+    }
+
+    try {
+        const result = await TalkToYouTelemetry.shareReport();
+
+        if (result === "shared") {
+            alert(getText("diagnostics.shareSuccess"));
+            return;
+        }
+
+        if (result === "copied") {
+            alert(getText("diagnostics.copyFallback"));
+            return;
+        }
+
+        alert(getText("diagnostics.shareFailed"));
+    } catch (error) {
+        console.error("Erro ao compartilhar relatório:", error);
+        alert(getText("diagnostics.shareFailed"));
+    }
+}
+
+/**
+ * @description Copia o relatório técnico para a área de transferência.
+ * @returns {Promise<void>}
+ */
+async function copyDiagnosticsReport() {
+    if (!window.TalkToYouTelemetry) {
+        alert(getText("diagnostics.unavailable"));
+        return;
+    }
+
+    try {
+        const ok = await TalkToYouTelemetry.copyReport();
+        alert(ok ? getText("diagnostics.copySuccess") : getText("diagnostics.shareFailed"));
+    } catch (error) {
+        console.error("Erro ao copiar relatório:", error);
+        alert(getText("diagnostics.shareFailed"));
+    }
+}
+
+/**
+ * @description Exporta o relatório como arquivo .txt (download Blob).
+ * @returns {Promise<void>}
+ */
+async function exportDiagnosticsReport() {
+    if (!window.TalkToYouTelemetry || typeof TalkToYouTelemetry.exportTxt !== "function") {
+        alert(getText("diagnostics.unavailable"));
+        return;
+    }
+
+    try {
+        const fileName = await TalkToYouTelemetry.exportTxt();
+        alert(`${getText("diagnostics.exportSuccess")} ${fileName}`);
+    } catch (error) {
+        console.error("Erro ao exportar relatório:", error);
+        if (window.TalkToYouTelemetry && typeof TalkToYouTelemetry.captureError === "function") {
+            TalkToYouTelemetry.captureError("UI", error, { event: "EXPORT_TXT_FAILED" });
+        }
+        alert(getText("diagnostics.exportFailed"));
+    }
+}
+
+/**
+ * @description Limpa o histórico local de logs técnicos.
+ * @returns {Promise<void>}
+ */
+async function clearDiagnosticsLogs() {
+    if (!window.TalkToYouTelemetry) {
+        alert(getText("diagnostics.unavailable"));
+        return;
+    }
+
+    if (!confirm(getText("diagnostics.clearConfirm"))) {
+        return;
+    }
+
+    try {
+        await TalkToYouTelemetry.clearLogs();
+
+        const summary = document.getElementById("diagnostics-summary");
+        if (summary) {
+            summary.innerHTML = await TalkToYouTelemetry.buildReportSummaryHtml();
+        }
+
+        const reportField = document.getElementById("diagnostics-report-text");
+        if (reportField) {
+            reportField.value = await TalkToYouTelemetry.buildReportText();
+        }
+
+        alert(getText("diagnostics.clearSuccess"));
+    } catch (error) {
+        console.error("Erro ao limpar logs de diagnóstico:", error);
+    }
 }
 
 /**
@@ -1317,7 +1941,7 @@ async function saveCRUDItem() {
     if (itemType === "card") {
         data.alarmTime = getValue("item-alarm") || "";
     } else if (itemType === "emergency-phone") {
-        data.telephone = (getValue("item-telephone") || "").trim();
+        data.telephone = sanitizePhoneNumber(getValue("item-telephone") || "") || "";
     }
 
     if (typeof recordedAudioBlob !== "undefined" && recordedAudioBlob) {
@@ -1629,6 +2253,75 @@ function restaurarItensDoBackup(items) {
 }
 
 /**
+ * @description Normaliza itens validados e descarta referências de mídia externas ao JSON.
+ * Referências relativas do Android (ex.: `images/...`, `audio/...`) não apontam para
+ * arquivos acessíveis no navegador; mantê-las geraria imagem quebrada e áudio mudo.
+ * @param {Array<object>} items - Itens já aprovados por validateBackupStructure.
+ * @returns {{ items: Array<object>, externalMediaDiscarded: number }}
+ */
+function normalizeBackupItems(items) {
+    const validLanguages = new Set(["pt-BR", "en-US", "es-ES"]);
+    let externalMediaDiscarded = 0;
+
+    const normalized = items.map((item) => {
+        const clone = { ...item };
+
+        clone.id = typeof clone.id === "number" ? clone.id : parseInt(clone.id, 10);
+        clone.parentId = clone.parentId == null ? 0 : (parseInt(clone.parentId, 10) || 0);
+
+        if (isEmergencyPhoneItem(clone)) {
+            clone.telephone = sanitizePhoneNumber(clone.telephone) || "";
+        } else {
+            clone.telephone = "";
+        }
+
+        clone.composeMode = clone.type === "folder"
+            ? (clone.composeMode === true || clone.composeMode === "true" || clone.composeMode === 1)
+            : false;
+
+        if (clone.customLabels && typeof clone.customLabels === "object" && !Array.isArray(clone.customLabels)) {
+            const labels = {};
+            Object.keys(clone.customLabels).forEach((language) => {
+                const value = clone.customLabels[language];
+                if (validLanguages.has(language) && typeof value === "string" && value.trim()) {
+                    labels[language] = value.trim();
+                }
+            });
+            clone.customLabels = labels;
+        } else if (clone.customLabels != null) {
+            clone.customLabels = {};
+        }
+
+        if (clone.isEmergency != null) {
+            clone.isEmergency = clone.isEmergency === true || clone.isEmergency === "true" || clone.isEmergency === 1;
+        }
+
+        // Áudio: só permanece se vier embutido (base64/data URL) no próprio JSON.
+        if (!clone.audioBlobBase64 && typeof clone.audioPath === "string" && clone.audioPath.trim()) {
+            const audioPath = clone.audioPath.trim();
+            if (audioPath.startsWith("data:")) {
+                clone.audioBlobBase64 = audioPath;
+            } else {
+                externalMediaDiscarded += 1;
+            }
+            delete clone.audioPath;
+        } else if (clone.audioPath != null) {
+            delete clone.audioPath;
+        }
+
+        // Imagem: só permanece se for data URL embutida; relativa vira placeholder/emoji.
+        if (typeof clone.image === "string" && clone.image.trim() && !clone.image.trim().startsWith("data:")) {
+            externalMediaDiscarded += 1;
+            clone.image = "";
+        }
+
+        return clone;
+    });
+
+    return { items: normalized, externalMediaDiscarded };
+}
+
+/**
  * @description Valida um item individual do backup (padrão v3 / legado).
  * @param {*} item - Entrada do array items.
  * @param {number} index - Índice para mensagens de erro.
@@ -1644,12 +2337,17 @@ function validateBackupItem(item, index) {
         return { ok: false, error: `item[${index}].label` };
     }
 
-    if (item.type !== "folder" && item.type !== "card" && item.type !== "emergency-phone") {
+    if (item.type !== "folder" && item.type !== "card" && item.type !== "emergency-phone" && item.type !== "phone") {
         return { ok: false, error: `item[${index}].type` };
     }
 
-    if (item.type === "emergency-phone" && item.telephone != null && typeof item.telephone !== "string") {
+    if ((item.type === "emergency-phone" || item.type === "phone") && item.telephone != null && typeof item.telephone !== "string") {
         return { ok: false, error: `item[${index}].telephone` };
+    }
+
+    const numericId = typeof item.id === "number" ? item.id : parseInt(item.id, 10);
+    if (!Number.isInteger(numericId) || numericId <= 0) {
+        return { ok: false, error: `item[${index}].id` };
     }
 
     const parentId = item.parentId;
@@ -1723,6 +2421,29 @@ function validateBackupStructure(parsed) {
 
         if (!itemCheck.ok) {
             return { ok: false, error: itemCheck.error || "item" };
+        }
+    }
+
+    const itemsById = new Map();
+    for (let i = 0; i < items.length; i++) {
+        const numericId = typeof items[i].id === "number"
+            ? items[i].id
+            : parseInt(items[i].id, 10);
+        if (itemsById.has(numericId)) {
+            return { ok: false, error: `item[${i}].duplicateId` };
+        }
+        itemsById.set(numericId, items[i]);
+    }
+
+    for (let i = 0; i < items.length; i++) {
+        const rawParentId = items[i].parentId;
+        const numericParentId = rawParentId == null ? 0 : parseInt(rawParentId, 10);
+        if (numericParentId === 0) {
+            continue;
+        }
+        const parent = itemsById.get(numericParentId);
+        if (!parent || parent.type !== "folder") {
+            return { ok: false, error: `item[${i}].parentId` };
         }
     }
 
@@ -1869,7 +2590,8 @@ async function importarPrancha(event) {
                 return;
             }
 
-            const restoredItems = restaurarItensDoBackup(validation.items);
+            const normalizedBackup = normalizeBackupItems(validation.items);
+            const restoredItems = restaurarItensDoBackup(normalizedBackup.items);
 
             dbSnapshot = await db.items.toArray();
 
@@ -1878,7 +2600,12 @@ async function importarPrancha(event) {
                 await db.items.bulkAdd(restoredItems);
             });
 
-            alert(getText("messages.backupImported"));
+            let successMessage = getText("messages.backupImported");
+            if (normalizedBackup.externalMediaDiscarded > 0) {
+                successMessage += "\n\n" + getText("messages.backupExternalMediaDiscarded")
+                    .replace("{count}", String(normalizedBackup.externalMediaDiscarded));
+            }
+            alert(successMessage);
             location.reload();
         } catch (error) {
             console.error("Erro ao importar backup:", error);
@@ -1912,29 +2639,62 @@ async function importarPrancha(event) {
 ---------------------------------------------------------------------- */
 
 /**
- * @description Apaga IndexedDB, localStorage e sessionStorage após confirmação.
+ * @description Restaura o aplicativo ao estado de fábrica após confirmação no modal.
+ * Limpa IndexedDB (items/logs), preferências do localStorage, reexecuta o seed
+ * oficial e recarrega a prancha na raiz. Não executa sem o clique em "Sim, Restaurar".
  * @returns {Promise<void>}
- * @throws {Error} Não propaga; exibe alert com messages.clearDataError.
+ * @throws {Error} Não propaga; exibe alert com factoryReset.error.
  */
-async function clearApplicationData() {
-    const confirmed = confirm(getText("messages.confirmClearData"));
-
-    if (!confirmed) return;
-
+async function restoreFactoryDefaults() {
     try {
-        if (typeof db !== "undefined" && db.delete) {
-            await db.delete();
+        closeModals();
+
+        const preferenceKeys = [
+            "talktoyou_language",
+            "talktoyou_grid_pref",
+            "talktoyou_debounce",
+            "talktoyou_voice",
+            "talktoyou_rate",
+            "talktoyou_pitch",
+            "learning_module_enabled",
+            "talktoyou_learning_enabled",
+            "selected_learning_folder",
+            "installed_seed_version",
+            "talktoyou_seed_version",
+            "talktoyou_app_version",
+            "talktoyou_db_schema_version",
+            "talktoyou_system_logs",
+            "talktoyou_telemetry_metrics"
+        ];
+
+        preferenceKeys.forEach((key) => {
+            localStorage.removeItem(key);
+        });
+
+        if (window.TalkToYouTelemetry && typeof TalkToYouTelemetry.clearLogs === "function") {
+            await TalkToYouTelemetry.clearLogs();
         }
 
-        localStorage.clear();
-        sessionStorage.clear();
+        if (typeof window.restoreFactoryBoard === "function") {
+            await window.restoreFactoryBoard();
+        } else if (typeof window.resetarPranchaPadrao === "function") {
+            await window.resetarPranchaPadrao({ skipConfirm: true });
+        }
 
-        alert(getText("messages.clearDataSuccess"));
-        location.reload();
+        window.location.reload();
     } catch (error) {
-        console.error("Erro ao limpar dados locais:", error);
-        alert(getText("messages.clearDataError"));
+        console.error("Erro ao restaurar padrões de fábrica:", error);
+        alert(getText("factoryReset.error") || getText("messages.clearDataError"));
     }
+}
+
+/**
+ * @description Compatibilidade com o fluxo legado de limpeza (redireciona ao reset de fábrica).
+ * @returns {Promise<void>}
+ * @throws {Error} Não propaga; delega a restoreFactoryDefaults.
+ */
+async function clearApplicationData() {
+    return restoreFactoryDefaults();
 }
 
 /* ----------------------------------------------------------------------
@@ -2126,7 +2886,7 @@ function setDisplay(elementId, value) {
 ---------------------------------------------------------------------- */
 
 /**
- * @description Inicializa seletor de idioma, traduções data-i18n e evento talktoyou:language-changed.
+ * @description Inicializa idioma, List Tiles de preferência e evento talktoyou:language-changed.
  * @returns {void}
  * @throws {Error} Não propaga exceções.
  */
@@ -2139,28 +2899,10 @@ function initializeInternationalization() {
         return;
     }
 
-    /*
-        Preenche o seletor de idiomas do menu lateral.
-        Exemplo: Português, English, Español.
-    */
     TalkToYouI18n.populateLanguageSelect("language-select");
-
-    /*
-        Aplica os textos traduzidos nos elementos marcados com:
-        - data-i18n
-        - data-i18n-placeholder
-        - data-i18n-title
-        - data-i18n-aria-label
-    */
     TalkToYouI18n.applyTranslations();
-
-    /*
-        Ajusta os links de ajuda e privacidade conforme o idioma atual.
-        Exemplo:
-        pt-BR -> ajuda.html / privacidade.html
-        en-US -> ajuda-en.html / privacidade-en.html
-        es-ES -> ajuda-es.html / privacidade-es.html
-    */
+    updateLanguagePreferenceSubtitle();
+    updateGridPreferenceSubtitle();
     updateLanguageLinks();
 
     const languageSelect = document.getElementById("language-select");
@@ -2170,16 +2912,12 @@ function initializeInternationalization() {
         languageSelect.addEventListener("change", handleLanguageSelectChange);
     }
 
-    /*
-        Evento global disparado pelo i18n.js quando o idioma muda.
-        Isso permite atualizar partes dinâmicas da interface.
-    */
     window.removeEventListener("talktoyou:language-changed", handleLanguageChangedEvent);
     window.addEventListener("talktoyou:language-changed", handleLanguageChangedEvent);
 }
 
 /**
- * @description Trata a troca manual de idioma no #language-select.
+ * @description Trata a troca manual de idioma no select legado (#language-select), se existir.
  * @param {Event} event - Evento change do select.
  * @returns {void}
  * @throws {Error} Não propaga exceções.
@@ -2199,6 +2937,8 @@ async function handleLanguageChangedEvent() {
     if (!window.TalkToYouI18n) return;
 
     TalkToYouI18n.applyTranslations();
+    updateLanguagePreferenceSubtitle();
+    updateGridPreferenceSubtitle();
     updateLanguageLinks();
     populateVoiceList();
 
@@ -2738,7 +3478,9 @@ async function fetchFolderForLearning(folderId) {
 async function fetchChildCardsForLearning(folderId) {
     const items = await db.items.where("parentId").equals(folderId).toArray();
 
-    return items.filter((item) => item && item.type === "card");
+    return items.filter((item) =>
+        item && item.type === "card" && item.isEmergency !== true
+    );
 }
 
 /**
@@ -2754,6 +3496,7 @@ async function fetchDistractorCardsForLearning(folderId, excludeIds, limit = 3) 
     const allCards = await db.items.where("type").equals("card").toArray();
 
     const pool = allCards.filter((card) =>
+        card.isEmergency !== true &&
         String(card.parentId) !== String(folderId) &&
         !excludeSet.has(String(card.id))
     );
@@ -2816,6 +3559,43 @@ function hideLearningFolderBar() {
 
     if (bar) {
         bar.style.display = "none";
+    }
+}
+
+/**
+ * @description Exibe faixa visível de feedback do Aprender (acerto/erro + progresso).
+ * @param {{ message?: string, progress?: number, showNewChallenge?: boolean, kind?: string }} options
+ * @returns {void}
+ */
+function showLearningFeedback(options = {}) {
+    const banner = document.getElementById("learning-feedback");
+    const text = document.getElementById("learning-feedback-text");
+    const progress = document.getElementById("learning-progress-text");
+    const button = document.getElementById("btn-learning-new-challenge");
+
+    if (!banner || !text) return;
+
+    text.textContent = options.message || "";
+    if (progress) {
+        progress.textContent = typeof options.progress === "number"
+            ? getText("learning.progress").replace("{count}", String(options.progress))
+            : "";
+    }
+    if (button) {
+        button.hidden = !options.showNewChallenge;
+    }
+    banner.dataset.kind = options.kind || "info";
+    banner.hidden = false;
+}
+
+/**
+ * @description Oculta a faixa de feedback do Aprender.
+ * @returns {void}
+ */
+function hideLearningFeedback() {
+    const banner = document.getElementById("learning-feedback");
+    if (banner) {
+        banner.hidden = true;
     }
 }
 
@@ -2907,11 +3687,20 @@ function renderLearningFromState(state) {
     grid.classList.toggle("learning-board-locked", boardLocked);
 
     state.boardCards.forEach((item) => {
-        const interaction = isPlaying && !boardLocked
-            ? { onClick: () => handleLearningBoardClick(item) }
-            : {};
+        try {
+            const interaction = isPlaying && !boardLocked
+                ? { onClick: () => handleLearningBoardClick(item) }
+                : {};
 
-        grid.appendChild(createCardElement(item, interaction));
+            grid.appendChild(createCardElement(item, interaction));
+        } catch (itemError) {
+            if (window.TalkToYouTelemetry) {
+                TalkToYouTelemetry.log("error", "board", "BOARD_ITEM_SKIPPED", {
+                    itemId: item && item.id != null ? item.id : undefined,
+                    error: itemError && itemError.message ? String(itemError.message) : "render_failed"
+                });
+            }
+        }
     });
 }
 
@@ -2936,6 +3725,7 @@ function setLearningBoardPointerLock(locked) {
  */
 async function renderLearningConfigScreen() {
     isLearningScreen = true;
+    hideLearningFeedback();
     setLearningBoardPointerLock(false);
 
     if (window.TalkToYouLearning) {
@@ -3021,9 +3811,15 @@ async function handleLearningStartGame() {
     }
 
     isLearningScreen = true;
+    hideLearningFeedback();
 
     await renderLearningFolderSelector();
     renderLearningFromState(TalkToYouLearning.getState());
+    showLearningFeedback({
+        message: TalkToYouLearning.getState().instruction,
+        progress: 0,
+        kind: "info"
+    });
 
     await waitForScreenPaint();
     await TalkToYouLearning.playPreparedChallengeAudio();
@@ -3065,16 +3861,32 @@ async function handleLearningBoardClick(card) {
 
         if (result.status === "error") {
             renderLearningFromState(TalkToYouLearning.getState());
+            showLearningFeedback({
+                message: result.message,
+                progress: 0,
+                kind: "error"
+            });
             return;
         }
 
-        if (result.status === "success" && result.returnToConfig) {
-            await renderLearningConfigScreen();
+        if (result.status === "success") {
+            renderLearningFromState(TalkToYouLearning.getState());
+            showLearningFeedback({
+                message: result.message,
+                progress: TalkToYouLearning.getState().correctSequenceIds.length,
+                showNewChallenge: true,
+                kind: "success"
+            });
             return;
         }
 
         if (result.status === "continue") {
             renderLearningFromState(TalkToYouLearning.getState());
+            showLearningFeedback({
+                message: result.message,
+                progress: TalkToYouLearning.getState().userSequence.length,
+                kind: "info"
+            });
         }
     } finally {
         learningBoardClickBusy = false;

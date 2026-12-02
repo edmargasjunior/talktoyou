@@ -33,10 +33,14 @@
                         "printBoard": "Imprimir Prancha",
                         "help": "Ajuda / Manual",
                         "privacy": "Privacidade",
-                        "cardSize": "Tamanho dos Cards:",
+                        "diagnostics": "Relatório de Diagnóstico / Logs de Erro",
+                        "factoryReset": "Restaurar Padrões de Fábrica",
+                        "cardSize": "Tamanho dos Cards",
                         "voice": "Voz da Prancha:",
-                        "language": "Idioma do Aplicativo:",
-                        "debounce": "Ativar proteção contra cliques repetidos",
+                        "voiceRate": "Taxa da voz",
+                        "voicePitch": "Tom da voz",
+                        "language": "Idioma do Aplicativo",
+                        "debounce": "Proteção contra toques repetidos",
                         "debounceHelp": "Use esta opção apenas quando a pessoa tiver dificuldade motora e tocar várias vezes sem querer.",
                         "clearData": "Limpar dados do aplicativo",
                         "copyPix": "COPIAR CHAVE PIX",
@@ -45,15 +49,19 @@
                         "location": "Belo Horizonte - MG"
                 },
                 "grid": {
-                        "auto": "Automático (Padrão)",
-                        "large": "Grande (Baixa Visão - 2 colunas)",
+                        "auto": "Automático (padrão)",
+                        "large": "Grande (2 colunas)",
                         "medium": "Médio (3 colunas)",
                         "small": "Pequeno (4 colunas)",
                         "mini": "Mini (5 colunas)"
                 },
                 "board": {
                         "home": "Início",
-                        "empty": "Nenhum item cadastrado aqui."
+                        "empty": "Nenhum item cadastrado aqui.",
+                        "phraseHint": "Toque nos cards para montar uma frase.",
+                        "openFolderHint": "abrir pasta",
+                        "selectCardHint": "falar card",
+                        "callHint": "ligar"
                 },
                 "modal": {
                         "configure": "Configurar",
@@ -91,12 +99,37 @@
                         "quote": "Pequenos gestos criam grandes mudanças.",
                         "later": "Agora não, mas continuarei apoiando"
                 },
+                "factoryReset": {
+                        "title": "Atenção: Redefinir Aplicativo",
+                        "message": "ATENÇÃO: Tudo o que foi modificado ou adicionado por você (cards personalizados, áudios gravados, fotos e configurações) será apagado e o aplicativo voltará ao estado original de fábrica. Deseja prosseguir?",
+                        "cancel": "Cancelar",
+                        "confirm": "Sim, Restaurar",
+                        "error": "Não foi possível restaurar os padrões de fábrica."
+                },
                 "clearData": {
-                        "title": "Limpar dados do aplicativo",
-                        "warning": "Atenção: esta ação apagará os cards, imagens, áudios gravados, configurações e demais dados salvos neste aparelho.",
+                        "title": "Atenção: Redefinir Aplicativo",
+                        "warning": "ATENÇÃO: Tudo o que foi modificado ou adicionado por você (cards personalizados, áudios gravados, fotos e configurações) será apagado e o aplicativo voltará ao estado original de fábrica. Deseja prosseguir?",
                         "backupAdvice": "Antes de continuar, é recomendado exportar um backup da prancha. Assim será possível restaurar os cards depois, se necessário.",
                         "backupButton": "📤 Fazer backup antes",
-                        "confirmButton": "🧹 Apagar dados deste aparelho"
+                        "confirmButton": "Sim, Restaurar"
+                },
+                "diagnostics": {
+                        "title": "Relatório de Diagnóstico / Logs de Erro",
+                        "intro": "Relatório técnico local deste aparelho. Nenhum dado pessoal de cards, contatos ou áudios é incluído neste relatório.",
+                        "reportLabel": "Conteúdo do relatório",
+                        "share": "📲 Compartilhar Log",
+                        "copy": "📋 Copiar Diagnóstico",
+                        "export": "💾 Exportar TXT",
+                        "clear": "🗑️ Limpar Histórico",
+                        "shareSuccess": "Relatório compartilhado.",
+                        "copySuccess": "Copiado para a área de transferência!",
+                        "copyFallback": "Web Share indisponível. Relatório copiado para a área de transferência!",
+                        "shareFailed": "Não foi possível compartilhar ou copiar o relatório.",
+                        "exportSuccess": "Arquivo exportado:",
+                        "exportFailed": "Não foi possível exportar o arquivo .txt.",
+                        "clearSuccess": "Histórico de logs limpo.",
+                        "clearConfirm": "Apagar o histórico local de logs técnicos?",
+                        "unavailable": "Módulo de diagnóstico indisponível neste aparelho."
                 },
                 "alarm": {
                         "title": "HORA DE...",
@@ -105,9 +138,9 @@
                 "messages": {
                         "voiceLoading": "Carregando vozes...",
                         "backupRecommended": "Recomenda-se fazer backup antes de continuar.",
-                        "confirmClearData": "Tem certeza que deseja apagar todos os dados deste aparelho?",
-                        "clearDataSuccess": "Dados locais apagados com sucesso. O aplicativo será recarregado agora.",
-                        "clearDataError": "Não foi possível limpar todos os dados automaticamente.",
+                        "confirmClearData": "ATENÇÃO: Tudo o que foi modificado ou adicionado por você será apagado e o aplicativo voltará ao estado original de fábrica. Deseja prosseguir?",
+                        "clearDataSuccess": "Padrões de fábrica restaurados. O aplicativo será recarregado agora.",
+                        "clearDataError": "Não foi possível restaurar os padrões de fábrica.",
                         "startupError": "Erro ao iniciar o aplicativo.",
                         "defaultDeviceVoice": "Voz padrão do aparelho",
                         "voiceSelected": "Voz selecionada",
@@ -120,6 +153,8 @@
                         "invalidFile": "Arquivo inválido.",
                         "confirmImport": "Importar este backup substituirá os dados atuais. Deseja continuar?",
                         "backupImported": "Backup importado com sucesso.",
+                        "backupExternalMediaDiscarded": "{count} mídia(s) externa(s) não vieram no arquivo e foram removidas. Os cards afetados usarão voz do aparelho e imagem padrão.",
+                        "emergencyMissingPhone": "O card {label} não tem um número de telefone válido.",
                         "invalidOrCorruptedFile": "Arquivo inválido ou corrompido.",
                         "backupFileTooLarge": "O arquivo de backup é muito grande. Use um backup exportado pelo TalkToYou.",
                         "backupInvalidFormat": "Backup inválido. O arquivo deve seguir o padrão TalkToYou v3 (app, version, items).",
@@ -132,47 +167,22 @@
                 },
                 "learning": {
                         "title": "Aprender",
-                        "menuEnable": "Ativar Aprendizado",
-                        "menuHelp": "Habilita atividades simples de aprendizagem comunicacional usando os próprios cards do aplicativo.",
-                        "start": "Iniciar",
+                        "menuEnable": "📘 Aprender",
+                        "menuHelp": "Exibe o card Aprender na prancha principal quando ativado.",
                         "startGame": "Iniciar Jogo",
                         "back": "Voltar",
                         "folderSelectLabel": "Categoria da prancha:",
-                        "folderAll": "Todas as categorias",
                         "pathTitle": "📘 Aprender",
                         "selectFolder": "Selecione uma categoria antes de iniciar o jogo.",
                         "noChildren": "Esta categoria não tem cards. Adicione cards na pasta antes de jogar.",
                         "buildPhraseCompose": "Monte a frase: {parent} + {child}",
                         "buildPhraseSimple": "Monte a frase: {child}",
-                        "activityInstruction": "📘 Siga a frase: {phrase}",
-                        "insufficientCards": "Esta categoria precisa de pelo menos 2 cards cadastrados para montar a atividade.",
-                        "fallbackToAll": "Usando cards de todas as categorias.",
+                        "progress": "Progresso: {count}",
+                        "newChallenge": "Novo desafio",
                         "feedback": {
                                 "success": "Muito bem!",
                                 "continue": "Continue",
                                 "retry": "Vamos tentar de novo."
-                        },
-                        "activity": {
-                                "wantWater": { "phrase": "Quero água" },
-                                "wantEat": { "phrase": "Quero comer" },
-                                "feelHappy": { "phrase": "Estou feliz" },
-                                "wantPlay": { "phrase": "Quero brincar" },
-                                "wantMom": { "phrase": "Quero mamãe" }
-                        },
-                        "fallback": {
-                                "want": "Quero",
-                                "water": "Água",
-                                "apple": "Maçã",
-                                "ball": "Bola",
-                                "eat": "Comer",
-                                "play": "Brincar",
-                                "sad": "Triste",
-                                "tired": "Cansado",
-                                "medicine": "Remédio",
-                                "mom": "Mamãe",
-                                "dad": "Papai",
-                                "feel": "Estou",
-                                "happy": "Feliz"
                         }
                 }
         },
@@ -189,10 +199,14 @@
                         "printBoard": "Print Board",
                         "help": "Help / Manual",
                         "privacy": "Privacy",
-                        "cardSize": "Card Size:",
+                        "diagnostics": "Diagnostics Report / Error Logs",
+                        "factoryReset": "Restore Factory Defaults",
+                        "cardSize": "Card Size",
                         "voice": "Board Voice:",
-                        "language": "App Language:",
-                        "debounce": "Enable repeated tap protection",
+                        "voiceRate": "Voice rate",
+                        "voicePitch": "Voice pitch",
+                        "language": "App Language",
+                        "debounce": "Repeated tap protection",
                         "debounceHelp": "Use this option only when the person has motor difficulties and may tap several times unintentionally.",
                         "clearData": "Clear app data",
                         "copyPix": "COPY PIX KEY",
@@ -201,15 +215,19 @@
                         "location": "Belo Horizonte - MG"
                 },
                 "grid": {
-                        "auto": "Automatic (Default)",
-                        "large": "Large (Low Vision - 2 columns)",
+                        "auto": "Automatic (default)",
+                        "large": "Large (2 columns)",
                         "medium": "Medium (3 columns)",
                         "small": "Small (4 columns)",
                         "mini": "Mini (5 columns)"
                 },
                 "board": {
                         "home": "Home",
-                        "empty": "No items registered here."
+                        "empty": "No items registered here.",
+                        "phraseHint": "Tap cards to build a phrase.",
+                        "openFolderHint": "open folder",
+                        "selectCardHint": "speak card",
+                        "callHint": "call"
                 },
                 "modal": {
                         "configure": "Configure",
@@ -247,12 +265,37 @@
                         "quote": "Small gestures create big changes.",
                         "later": "Not now, but I will keep supporting"
                 },
+                "factoryReset": {
+                        "title": "Warning: Reset Application",
+                        "message": "WARNING: Everything you modified or added (custom cards, recorded audio, photos and settings) will be deleted and the app will return to its original factory state. Do you want to continue?",
+                        "cancel": "Cancel",
+                        "confirm": "Yes, Restore",
+                        "error": "Could not restore factory defaults."
+                },
                 "clearData": {
                         "title": "Clear app data",
                         "warning": "Warning: this action will delete cards, images, recorded audios, settings and other data saved on this device.",
                         "backupAdvice": "Before continuing, it is recommended to export a board backup. This allows you to restore the cards later if needed.",
                         "backupButton": "📤 Backup first",
                         "confirmButton": "🧹 Delete data from this device"
+                },
+                "diagnostics": {
+                        "title": "Diagnostics Report / Error Logs",
+                        "intro": "Local technical report for this device. No personal card labels, contacts or audio content are included.",
+                        "reportLabel": "Report content",
+                        "share": "📲 Share Log",
+                        "copy": "📋 Copy Diagnostics",
+                        "export": "💾 Export TXT",
+                        "clear": "🗑️ Clear History",
+                        "shareSuccess": "Report shared.",
+                        "copySuccess": "Copied to the clipboard!",
+                        "copyFallback": "Web Share unavailable. Report copied to the clipboard!",
+                        "shareFailed": "Could not share or copy the report.",
+                        "exportSuccess": "File exported:",
+                        "exportFailed": "Could not export the .txt file.",
+                        "clearSuccess": "Log history cleared.",
+                        "clearConfirm": "Clear the local technical log history?",
+                        "unavailable": "Diagnostics module unavailable on this device."
                 },
                 "alarm": {
                         "title": "TIME TO...",
@@ -261,9 +304,9 @@
                 "messages": {
                         "voiceLoading": "Loading voices...",
                         "backupRecommended": "It is recommended to make a backup before continuing.",
-                        "confirmClearData": "Are you sure you want to delete all data from this device?",
-                        "clearDataSuccess": "Local data deleted successfully. The app will reload now.",
-                        "clearDataError": "It was not possible to clear all data automatically.",
+                        "confirmClearData": "WARNING: Everything you modified or added will be deleted and the app will return to its original factory state. Do you want to continue?",
+                        "clearDataSuccess": "Factory defaults restored. The app will reload now.",
+                        "clearDataError": "Could not restore factory defaults.",
                         "startupError": "Error starting the application.",
                         "defaultDeviceVoice": "Default device voice",
                         "voiceSelected": "Voice selected",
@@ -276,6 +319,8 @@
                         "invalidFile": "Invalid file.",
                         "confirmImport": "Importing this backup will replace current data. Continue?",
                         "backupImported": "Backup imported successfully.",
+                        "backupExternalMediaDiscarded": "{count} external media item(s) were not included in the file and were removed. Affected cards will use device speech and the default image.",
+                        "emergencyMissingPhone": "The {label} card does not have a valid phone number.",
                         "invalidOrCorruptedFile": "Invalid or corrupted file.",
                         "backupFileTooLarge": "The backup file is too large. Use a backup exported from TalkToYou.",
                         "backupInvalidFormat": "Invalid backup. The file must follow TalkToYou v3 format (app, version, items).",
@@ -288,47 +333,22 @@
                 },
                 "learning": {
                         "title": "Learn",
-                        "menuEnable": "Enable Learning",
-                        "menuHelp": "Enables simple communication learning activities using the app's own cards.",
-                        "start": "Start",
+                        "menuEnable": "📘 Learn",
+                        "menuHelp": "Shows the Learn card on the home board when enabled.",
                         "startGame": "Start Game",
                         "back": "Back",
                         "folderSelectLabel": "Board category:",
-                        "folderAll": "All categories",
                         "pathTitle": "📘 Learn",
                         "selectFolder": "Select a category before starting the game.",
                         "noChildren": "This category has no cards. Add cards to the folder before playing.",
                         "buildPhraseCompose": "Build the phrase: {parent} + {child}",
                         "buildPhraseSimple": "Build the phrase: {child}",
-                        "activityInstruction": "📘 Follow the phrase: {phrase}",
-                        "insufficientCards": "This category needs at least 2 cards to build an activity.",
-                        "fallbackToAll": "Using cards from all categories.",
+                        "progress": "Progress: {count}",
+                        "newChallenge": "New challenge",
                         "feedback": {
                                 "success": "Well done!",
                                 "continue": "Continue",
                                 "retry": "Let's try again."
-                        },
-                        "activity": {
-                                "wantWater": { "phrase": "I want water" },
-                                "wantEat": { "phrase": "I want to eat" },
-                                "feelHappy": { "phrase": "I am happy" },
-                                "wantPlay": { "phrase": "I want to play" },
-                                "wantMom": { "phrase": "I want mom" }
-                        },
-                        "fallback": {
-                                "want": "I want",
-                                "water": "Water",
-                                "apple": "Apple",
-                                "ball": "Ball",
-                                "eat": "Eat",
-                                "play": "Play",
-                                "sad": "Sad",
-                                "tired": "Tired",
-                                "medicine": "Medicine",
-                                "mom": "Mom",
-                                "dad": "Dad",
-                                "feel": "I am",
-                                "happy": "Happy"
                         }
                 }
         },
@@ -345,10 +365,14 @@
                         "printBoard": "Imprimir Tablero",
                         "help": "Ayuda / Manual",
                         "privacy": "Privacidad",
-                        "cardSize": "Tamaño de las Tarjetas:",
+                        "diagnostics": "Informe de Diagnóstico / Registros de Error",
+                        "factoryReset": "Restaurar valores de fábrica",
+                        "cardSize": "Tamaño de las Tarjetas",
                         "voice": "Voz del Tablero:",
-                        "language": "Idioma de la Aplicación:",
-                        "debounce": "Activar protección contra toques repetidos",
+                        "voiceRate": "Velocidad de la voz",
+                        "voicePitch": "Tono de la voz",
+                        "language": "Idioma de la Aplicación",
+                        "debounce": "Protección contra toques repetidos",
                         "debounceHelp": "Use esta opción solo cuando la persona tenga dificultad motora y pueda tocar varias veces sin querer.",
                         "clearData": "Borrar datos de la aplicación",
                         "copyPix": "COPIAR CLAVE PIX",
@@ -357,15 +381,19 @@
                         "location": "Belo Horizonte - MG"
                 },
                 "grid": {
-                        "auto": "Automático (Predeterminado)",
-                        "large": "Grande (Baja Visión - 2 columnas)",
+                        "auto": "Automático (predeterminado)",
+                        "large": "Grande (2 columnas)",
                         "medium": "Mediano (3 columnas)",
                         "small": "Pequeño (4 columnas)",
                         "mini": "Mini (5 columnas)"
                 },
                 "board": {
                         "home": "Inicio",
-                        "empty": "No hay ítems registrados aquí."
+                        "empty": "No hay ítems registrados aquí.",
+                        "phraseHint": "Toca las tarjetas para formar una frase.",
+                        "openFolderHint": "abrir carpeta",
+                        "selectCardHint": "hablar tarjeta",
+                        "callHint": "llamar"
                 },
                 "modal": {
                         "configure": "Configurar",
@@ -403,12 +431,37 @@
                         "quote": "Pequeños gestos crean grandes cambios.",
                         "later": "Ahora no, pero seguiré apoyando"
                 },
+                "factoryReset": {
+                        "title": "Atención: Restablecer la aplicación",
+                        "message": "ATENCIÓN: Todo lo que usted modificó o agregó (tarjetas personalizadas, audios grabados, fotos y ajustes) se borrará y la aplicación volverá al estado original de fábrica. ¿Desea continuar?",
+                        "cancel": "Cancelar",
+                        "confirm": "Sí, Restaurar",
+                        "error": "No fue posible restaurar los valores de fábrica."
+                },
                 "clearData": {
                         "title": "Borrar datos de la aplicación",
                         "warning": "Atención: esta acción eliminará las tarjetas, imágenes, audios grabados, configuraciones y otros datos guardados en este dispositivo.",
                         "backupAdvice": "Antes de continuar, se recomienda exportar una copia del tablero. Así será posible restaurar las tarjetas después, si es necesario.",
                         "backupButton": "📤 Hacer copia primero",
                         "confirmButton": "🧹 Borrar datos de este dispositivo"
+                },
+                "diagnostics": {
+                        "title": "Informe de Diagnóstico / Registros de Error",
+                        "intro": "Informe técnico local de este dispositivo. No se incluyen etiquetas personales de tarjetas, contactos ni audios.",
+                        "reportLabel": "Contenido del informe",
+                        "share": "📲 Compartir Registro",
+                        "copy": "📋 Copiar Diagnóstico",
+                        "export": "💾 Exportar TXT",
+                        "clear": "🗑️ Borrar Historial",
+                        "shareSuccess": "Informe compartido.",
+                        "copySuccess": "¡Copiado al portapapeles!",
+                        "copyFallback": "Web Share no disponible. ¡Informe copiado al portapapeles!",
+                        "shareFailed": "No fue posible compartir o copiar el informe.",
+                        "exportSuccess": "Archivo exportado:",
+                        "exportFailed": "No fue posible exportar el archivo .txt.",
+                        "clearSuccess": "Historial de registros borrado.",
+                        "clearConfirm": "¿Borrar el historial local de registros técnicos?",
+                        "unavailable": "Módulo de diagnóstico no disponible en este dispositivo."
                 },
                 "alarm": {
                         "title": "HORA DE...",
@@ -417,9 +470,9 @@
                 "messages": {
                         "voiceLoading": "Cargando voces...",
                         "backupRecommended": "Se recomienda hacer una copia antes de continuar.",
-                        "confirmClearData": "¿Está seguro de que desea borrar todos los datos de este dispositivo?",
-                        "clearDataSuccess": "Datos locales borrados correctamente. La aplicación se recargará ahora.",
-                        "clearDataError": "No fue posible borrar todos los datos automáticamente.",
+                        "confirmClearData": "ATENCIÓN: Todo lo que usted modificó o agregó se borrará y la aplicación volverá al estado original de fábrica. ¿Desea continuar?",
+                        "clearDataSuccess": "Valores de fábrica restaurados. La aplicación se recargará ahora.",
+                        "clearDataError": "No fue posible restaurar los valores de fábrica.",
                         "startupError": "Error al iniciar la aplicación.",
                         "defaultDeviceVoice": "Voz predeterminada del dispositivo",
                         "voiceSelected": "Voz seleccionada",
@@ -432,6 +485,8 @@
                         "invalidFile": "Archivo inválido.",
                         "confirmImport": "Importar esta copia reemplazará los datos actuales. ¿Desea continuar?",
                         "backupImported": "Copia importada correctamente.",
+                        "backupExternalMediaDiscarded": "{count} archivo(s) multimedia externo(s) no venían en el archivo y fueron eliminados. Las tarjetas afectadas usarán la voz del dispositivo y la imagen predeterminada.",
+                        "emergencyMissingPhone": "La tarjeta {label} no tiene un número de teléfono válido.",
                         "invalidOrCorruptedFile": "Archivo inválido o corrupto.",
                         "backupFileTooLarge": "El archivo de copia es demasiado grande. Use una copia exportada por TalkToYou.",
                         "backupInvalidFormat": "Copia inválida. El archivo debe seguir el formato TalkToYou v3 (app, version, items).",
@@ -444,47 +499,22 @@
                 },
                 "learning": {
                         "title": "Aprender",
-                        "menuEnable": "Activar Aprendizaje",
-                        "menuHelp": "Habilita actividades simples de aprendizaje comunicacional usando las propias tarjetas de la aplicación.",
-                        "start": "Iniciar",
+                        "menuEnable": "📘 Aprender",
+                        "menuHelp": "Muestra la tarjeta Aprender en el tablero principal cuando está activado.",
                         "startGame": "Iniciar Juego",
                         "back": "Volver",
                         "folderSelectLabel": "Categoría del tablero:",
-                        "folderAll": "Todas las categorías",
                         "pathTitle": "📘 Aprender",
                         "selectFolder": "Seleccione una categoría antes de iniciar el juego.",
                         "noChildren": "Esta categoría no tiene tarjetas. Agregue tarjetas en la carpeta antes de jugar.",
                         "buildPhraseCompose": "Arme la frase: {parent} + {child}",
                         "buildPhraseSimple": "Arme la frase: {child}",
-                        "activityInstruction": "📘 Siga la frase: {phrase}",
-                        "insufficientCards": "Esta categoría necesita al menos 2 tarjetas para armar la actividad.",
-                        "fallbackToAll": "Usando tarjetas de todas las categorías.",
+                        "progress": "Progreso: {count}",
+                        "newChallenge": "Nuevo desafío",
                         "feedback": {
                                 "success": "¡Muy bien!",
                                 "continue": "Continúe",
                                 "retry": "Intentemos de nuevo."
-                        },
-                        "activity": {
-                                "wantWater": { "phrase": "Quiero agua" },
-                                "wantEat": { "phrase": "Quiero comer" },
-                                "feelHappy": { "phrase": "Estoy feliz" },
-                                "wantPlay": { "phrase": "Quiero jugar" },
-                                "wantMom": { "phrase": "Quiero mamá" }
-                        },
-                        "fallback": {
-                                "want": "Quiero",
-                                "water": "Agua",
-                                "apple": "Manzana",
-                                "ball": "Pelota",
-                                "eat": "Comer",
-                                "play": "Jugar",
-                                "sad": "Triste",
-                                "tired": "Cansado",
-                                "medicine": "Medicamento",
-                                "mom": "Mamá",
-                                "dad": "Papá",
-                                "feel": "Estoy",
-                                "happy": "Feliz"
                         }
                 }
         }
@@ -1350,22 +1380,36 @@
     }
 
     /**
-     * @description Preenche select de idiomas com SUPPORTED_LANGUAGES e marca o atual.
+     * @description Atualiza o subtítulo do List Tile de idioma (sem select).
+     * @returns {void}
+     * @throws {Error} Não propaga exceções.
+     */
+    function updateLanguagePreferenceUI() {
+        const label = document.getElementById("language-current-label");
+        if (!label) return;
+        const config = getLanguageConfig(getCurrentLanguage());
+        label.textContent = config.label || getCurrentLanguage();
+    }
+
+    /**
+     * @description Compatibilidade: preenche select legado se existir; senão atualiza o List Tile.
      * @param {string} [selectId] - ID do select (padrão language-select).
      * @returns {void}
      * @throws {Error} Não propaga exceções.
      */
     function populateLanguageSelect(selectId) {
         const select = document.getElementById(selectId || "language-select");
-        if (!select) return;
-        select.innerHTML = "";
-        Object.values(SUPPORTED_LANGUAGES).forEach((language) => {
-            const option = document.createElement("option");
-            option.value = language.code;
-            option.textContent = language.label;
-            if (language.code === getCurrentLanguage()) option.selected = true;
-            select.appendChild(option);
-        });
+        if (select) {
+            select.innerHTML = "";
+            Object.values(SUPPORTED_LANGUAGES).forEach((language) => {
+                const option = document.createElement("option");
+                option.value = language.code;
+                option.textContent = language.label;
+                if (language.code === getCurrentLanguage()) option.selected = true;
+                select.appendChild(option);
+            });
+        }
+        updateLanguagePreferenceUI();
     }
 
     /**
@@ -1432,7 +1476,8 @@
         STORAGE_KEY, DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, TRANSLATIONS, SYSTEM_CARDS,
         normalizeLanguage, detectDeviceLanguage, getSavedLanguage, getCurrentLanguage,
         setCurrentLanguage, getLanguageConfig, t, applyTranslations,
-        populateLanguageSelect, changeLanguage, translateSystemCard, isSystemCard
+        populateLanguageSelect, changeLanguage, translateSystemCard, isSystemCard,
+        updateLanguagePreferenceUI, getLanguageLabel: (code) => getLanguageConfig(code).label
     };
 })();
 

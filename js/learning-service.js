@@ -8,6 +8,20 @@
  * @motivation Desenvolvido como produto técnico/científico para o projeto de Mestrado, motivado pela necessidade de fornecer uma solução de CAA 100% local-first, gratuita, personalizável e acessível para famílias, terapeutas e usuários com severas restrições na fala, garantindo total privacidade dos dados através de armazenamento estritamente local (IndexedDB/Dexie).
  */
 
+/*
+-----------------------------------------------------------------
+Fluxo Aprender (POR QUÊ FSM isolada do app.js):
+
+1) Toggle learning_module_enabled (Configurações) — não inicia o jogo
+2) Card virtual na raiz (só se habilitado)
+3) CONFIG — escolher pasta com cards filhos
+4) PLAYING — sequência alvo + distratores; cliques serializados
+5) SUCCESS / retry — feedback TTS; evita clique fantasma com locks
+
+A UI em app.js apenas adapta renderização; o estado vive aqui.
+-----------------------------------------------------------------
+*/
+
 /**
  * @description Fábrica IIFE que expõe a API pública do módulo Aprender (TalkToYouLearning).
  * @returns {object} Objeto com métodos de estado, configuração e jogo.
@@ -15,7 +29,10 @@
 window.TalkToYouLearning = (() => {
 
     const MODULE_FOLDER_ID = "learning-module-folder";
-    const MODULE_ENABLED_KEY = "talktoyou_learning_enabled";
+    /** @description Flag localStorage exigida pelo menu de Configurações (liga/desliga card na prancha). */
+    const MODULE_ENABLED_KEY = "learning_module_enabled";
+    /** @description Chave legada; migrada automaticamente para MODULE_ENABLED_KEY. */
+    const LEGACY_MODULE_ENABLED_KEY = "talktoyou_learning_enabled";
     const SELECTED_LEARNING_FOLDER_KEY = "selected_learning_folder";
     const DISTRACTOR_COUNT = 3;
 
@@ -104,20 +121,41 @@ window.TalkToYouLearning = (() => {
     }
 
     /**
-     * @description Indica se o módulo está ativo no menu do PWA.
+     * @description Migra preferência legada `talktoyou_learning_enabled` → `learning_module_enabled`.
+     * @returns {void}
+     */
+    function migrateEnabledPreference() {
+        const current = localStorage.getItem(MODULE_ENABLED_KEY);
+        if (current !== null) {
+            return;
+        }
+
+        const legacy = localStorage.getItem(LEGACY_MODULE_ENABLED_KEY);
+        if (legacy === null) {
+            return;
+        }
+
+        localStorage.setItem(MODULE_ENABLED_KEY, legacy === "true" ? "true" : "false");
+        localStorage.removeItem(LEGACY_MODULE_ENABLED_KEY);
+    }
+
+    /**
+     * @description Indica se o módulo está ativo no menu do PWA (`learning_module_enabled`).
      * @returns {boolean}
      */
     function isEnabled() {
+        migrateEnabledPreference();
         return localStorage.getItem(MODULE_ENABLED_KEY) === "true";
     }
 
     /**
-     * @description Liga ou desliga o módulo Aprender.
+     * @description Liga ou desliga o módulo Aprender (sem abrir o jogo).
      * @param {boolean} value - Novo estado do toggle.
      * @returns {void}
      */
     function setEnabled(value) {
         localStorage.setItem(MODULE_ENABLED_KEY, value ? "true" : "false");
+        localStorage.removeItem(LEGACY_MODULE_ENABLED_KEY);
     }
 
     /**
@@ -275,7 +313,27 @@ window.TalkToYouLearning = (() => {
      * @returns {Array}
      */
     function shuffle(list) {
-        return [...list].sort(() => Math.random() - 0.5);
+        const output = [...list];
+        for (let i = output.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const temp = output[i];
+            output[i] = output[j];
+            output[j] = temp;
+        }
+        return output;
+    }
+
+    /**
+     * @description Card elegível ao Aprender: nunca telefone/emergência nem isEmergency.
+     * @param {object} item - Card candidato a alvo ou distrator.
+     * @returns {boolean}
+     */
+    function isEligibleLearningCard(item) {
+        return Boolean(
+            item &&
+            item.type === "card" &&
+            item.isEmergency !== true
+        );
     }
 
     /**
@@ -360,6 +418,7 @@ window.TalkToYouLearning = (() => {
                 excludeIds,
                 DISTRACTOR_COUNT
             );
+            distractors = (distractors || []).filter(isEligibleLearningCard);
         }
 
         const board = [];
@@ -465,9 +524,10 @@ window.TalkToYouLearning = (() => {
             };
         }
 
-        const childCards = await appAdapter.getChildCards(numericFolderId);
+        const rawChildCards = await appAdapter.getChildCards(numericFolderId);
+        const childCards = (rawChildCards || []).filter(isEligibleLearningCard);
 
-        if (!childCards || childCards.length === 0) {
+        if (childCards.length === 0) {
             return {
                 ok: false,
                 error: "noChildren",
@@ -559,13 +619,23 @@ window.TalkToYouLearning = (() => {
             gameState.instruction = translate("learning.feedback.success");
 
             await playSuccessFeedback();
-            enterConfigPhase();
 
             return {
                 status: "success",
                 message: translate("learning.feedback.success"),
-                returnToConfig: true,
+                returnToConfig: false,
                 boardLocked: true
+            };
+        } catch (error) {
+            if (window.TalkToYouTelemetry && typeof TalkToYouTelemetry.captureError === "function") {
+                TalkToYouTelemetry.captureError("Learning", error, {
+                    event: "LEARNING_CLICK_FAILED"
+                });
+            }
+
+            return {
+                status: "error",
+                message: translate("learning.feedback.retry")
             };
         } finally {
             if (!gameState.boardInputLocked) {
@@ -596,6 +666,7 @@ window.TalkToYouLearning = (() => {
         playPreparedChallengeAudio,
         handleBoardClick,
         isBoardInteractionAllowed,
+        isEligibleLearningCard,
         enterConfigPhase,
         formatTemplate
     };

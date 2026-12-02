@@ -170,7 +170,8 @@
                 <a href="#limpieza">15. Borrar datos locales de la aplicación</a>
                 <a href="#pdf">16. Imprimir o generar PDF</a>
                 <a href="#organizacion">17. Sugerencia de organización terapéutica</a>
-                <a href="#problemas">18. Problemas comunes</a>
+                <a href="#diagnostico">18. Informe de Diagnóstico / Registros de Error</a>
+                <a href="#problemas">19. Problemas comunes</a>
             </div>
 
             <h2 id="inicio">1. Pantalla inicial</h2>
@@ -628,7 +629,42 @@
                 vocabulario en otro idioma.
             </div>
 
-            <h2 id="problemas">18. Problemas comunes</h2>
+            <h2 id="diagnostico">18. Informe de Diagnóstico / Registros de Error</h2>
+
+            <p>
+                TalkToYou incluye un <strong>Informe de Diagnóstico local-first</strong>
+                para familias, terapeutas y soporte técnico. Solo guarda metadatos
+                técnicos de errores (sin nombres de tarjetas, contactos ni audios personales).
+            </p>
+
+            <div class="step">
+                <strong>Paso 1:</strong> abra el menú ☰ y toque
+                <strong>Informe de Diagnóstico / Registros de Error</strong>.
+            </div>
+
+            <div class="step">
+                <strong>Paso 2:</strong> revise el resumen del dispositivo (versión de la app,
+                modo PWA, IndexedDB, Service Worker, TTS y micrófono) y los errores recientes.
+            </div>
+
+            <div class="step">
+                <strong>Paso 3:</strong> elija una acción:
+                <ul>
+                    <li><strong>Copiar Diagnóstico</strong> — copia el informe al portapapeles;</li>
+                    <li><strong>Compartir Registro</strong> — abre el menú nativo (WhatsApp, correo, etc.);</li>
+                    <li><strong>Exportar TXT</strong> — descarga
+                        <code>diagnostico_talktoyou_[fecha-hora].txt</code>;</li>
+                    <li><strong>Borrar Historial</strong> — limpia el búfer local de errores
+                        (máximo 30 eventos recientes).</li>
+                </ul>
+            </div>
+
+            <div class="notice">
+                <strong>Privacidad:</strong> el informe permanece en el dispositivo hasta que
+                usted lo copie, comparta o exporte. No se envía automáticamente a servidores.
+            </div>
+
+            <h2 id="problemas">19. Problemas comunes</h2>
 
             <h3>El audio no se reprodujo</h3>
 
@@ -669,7 +705,7 @@
 
             <div class="footer">
                 <p><strong>TalkToYou</strong> — Manual de Ayuda</p>
-                <p>Última actualización: Junio de 2026</p>
+                <p>Última actualización: Agosto de 2026</p>
                 <p>Desarrollado por Edmar Geraldo Almeida de Souza Junior — UFMG.</p>
             </div>
         </div>

@@ -134,7 +134,8 @@
                 <a href="#aprender">13. Módulo Aprender</a>
                 <a href="#pdf">14. Imprimir ou gerar PDF</a>
                 <a href="#organizacao">15. Sugestão de organização terapêutica</a>
-                <a href="#problemas">16. Problemas comuns</a>
+                <a href="#diagnostico">16. Relatório de Diagnóstico / Logs de Erro</a>
+                <a href="#problemas">17. Problemas comuns</a>
             </div>
 
             <h2 id="inicio">1. Tela inicial</h2>
@@ -535,7 +536,42 @@
                 da vida da pessoa.
             </p>
 
-            <h2 id="problemas">16. Problemas comuns</h2>
+            <h2 id="diagnostico">16. Relatório de Diagnóstico / Logs de Erro</h2>
+
+            <p>
+                O TalkToYou inclui um <strong>Relatório de Diagnóstico</strong> local-first,
+                pensado para famílias, terapeutas e suporte técnico. Ele registra apenas
+                metadados técnicos de erros (sem nomes de cards, contatos ou áudios pessoais).
+            </p>
+
+            <div class="step">
+                <strong>Passo 1:</strong> abra o menu ☰ e toque em
+                <strong>Relatório de Diagnóstico / Logs de Erro</strong>.
+            </div>
+
+            <div class="step">
+                <strong>Passo 2:</strong> leia o resumo do aparelho (versão do app, modo PWA,
+                IndexedDB, Service Worker, TTS e microfone) e o histórico de erros recentes.
+            </div>
+
+            <div class="step">
+                <strong>Passo 3:</strong> use uma das ações:
+                <ul>
+                    <li><strong>Copiar Diagnóstico</strong> — cola o texto na área de transferência;</li>
+                    <li><strong>Compartilhar Log</strong> — abre o menu nativo (WhatsApp, e-mail etc.);</li>
+                    <li><strong>Exportar TXT</strong> — baixa o arquivo
+                        <code>diagnostico_talktoyou_[data-hora].txt</code>;</li>
+                    <li><strong>Limpar Histórico</strong> — apaga o buffer local de erros
+                        (máximo de 30 eventos recentes).</li>
+                </ul>
+            </div>
+
+            <div class="notice">
+                <strong>Privacidade:</strong> o relatório permanece no aparelho até você
+                copiar, compartilhar ou exportar. Não há envio automático para servidores.
+            </div>
+
+            <h2 id="problemas">17. Problemas comuns</h2>
 
             <h3>O áudio não saiu</h3>
             <ul>
@@ -565,6 +601,13 @@
                 <li>Confirme se todos os arquivos do aplicativo estão na pasta correta.</li>
             </ul>
 
+            <h3>Preciso enviar informações para o suporte</h3>
+            <ul>
+                <li>Abra o <strong>Relatório de Diagnóstico / Logs de Erro</strong> no menu.</li>
+                <li>Use <strong>Exportar TXT</strong> ou <strong>Compartilhar Log</strong>.</li>
+                <li>O arquivo contém apenas dados técnicos do aparelho e erros recentes.</li>
+            </ul>
+
             <div class="notice">
                 <strong>Dica:</strong> antes de grandes alterações na prancha, exporte um backup.
                 Assim você pode restaurar tudo se algo não sair como esperado.
@@ -572,7 +615,7 @@
 
             <div class="footer">
                 <p><strong>TalkToYou</strong> — Manual de Ajuda</p>
-                <p>Última atualização: Junho de 2026</p>
+                <p>Última atualização: Agosto de 2026</p>
                 <p>Desenvolvido por Edmar Geraldo Almeida de Souza Junior — UFMG.</p>
             </div>
         </div>
