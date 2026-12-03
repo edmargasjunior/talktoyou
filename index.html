@@ -184,12 +184,26 @@
 
         <hr class="menu-separator">
 
-        <div class="menu-item" id="btn-export-backup">
-            📤 <span data-i18n="menu.exportBackup">Exportar Backup</span>
+        <!--
+            Pacotes colaborativos (COLLAB_PACK): receber adiciona sem apagar;
+            exportar abre a árvore tri-state. Ambos usam o mesmo seletor de
+            arquivo do backup, e o app.js diferencia pelo conteúdo do .json.
+        -->
+        <div class="menu-item" id="btn-receive-collab" role="button" tabindex="0">
+            📥 <span data-i18n="workspace.receivePack">Receber Pacote (Terapeuta / Escola)</span>
+            <small class="menu-item-help" data-i18n="workspace.receivePackHelp">Adiciona atividades novas à prancha sem apagar os cards atuais.</small>
         </div>
 
-        <div class="menu-item" id="btn-export-collab">
-            🤝 <span data-i18n="menu.exportCollabPack">Exportar Pacote (Terapeuta / Escola)</span>
+        <div class="menu-item" id="btn-export-collab" role="button" tabindex="0">
+            📤 <span data-i18n="workspace.exportPack">Exportar Pacote (Terapeuta / Escola)</span>
+        </div>
+
+        <hr class="menu-separator">
+
+        <div class="menu-section-title" data-i18n="workspace.backupGroup">💾 Backup Completo (Salvar / Restaurar Tudo)</div>
+
+        <div class="menu-item" id="btn-export-backup">
+            💾 <span data-i18n="workspace.saveBackup">Salvar Backup Completo</span>
         </div>
 
         <!--
@@ -199,7 +213,7 @@
             A função de importação é conectada no app.js.
         -->
         <label class="menu-item menu-file-label">
-            📥 <span data-i18n="menu.importBackup">Importar Backup</span>
+            ♻️ <span data-i18n="workspace.restoreBackup">Restaurar Backup Completo</span>
 
             <input
                 type="file"
@@ -208,6 +222,7 @@
                 hidden
             >
         </label>
+        <small class="menu-item-help menu-restore-warning" data-i18n="workspace.restoreBackupHelp">Restaurar substitui toda a prancha atual pelos dados do arquivo de backup.</small>
 
         <div class="menu-item" id="btn-export-pdf">
             🖨️ <span data-i18n="menu.printBoard">Imprimir Prancha</span>
@@ -239,6 +254,31 @@
             ========================================================
         -->
         <div class="menu-config">
+            <!--
+                Perfil de uso do dispositivo (Família / Terapeuta / Escola).
+                Apenas organiza a área de trabalho; não apaga nenhum card.
+                Persistido em localStorage (talktoyou_workspace_profile).
+            -->
+            <div class="profile-picker" role="group" aria-labelledby="profile-picker-title">
+                <span class="profile-picker-title" id="profile-picker-title" data-i18n="workspace.profileTitle">
+                    Perfil de uso deste aparelho
+                </span>
+                <div class="profile-options">
+                    <button type="button" class="profile-option" data-profile="family" aria-pressed="true">
+                        <span data-i18n="workspace.family">🏠 Família / Aluno</span>
+                    </button>
+                    <button type="button" class="profile-option" data-profile="therapist" aria-pressed="false">
+                        <span data-i18n="workspace.therapist">🩺 Terapeuta / Clínica</span>
+                    </button>
+                    <button type="button" class="profile-option" data-profile="school" aria-pressed="false">
+                        <span data-i18n="workspace.school">🏫 Escola / Professor (AEE)</span>
+                    </button>
+                </div>
+                <small class="menu-help-text" data-i18n="workspace.profileHelp">
+                    O perfil só organiza a tela inicial e destaca as ações do seu contexto. Nenhum card é apagado ao trocar de perfil.
+                </small>
+            </div>
+
             <!--
                 Idioma e tamanho dos cards: padrão List Tile + Modal
                 (título, valor atual como subtítulo e seletor em diálogo).
@@ -413,6 +453,19 @@
     -->
     <main class="board-container" id="main-content" role="main">
         <div id="path-text" data-i18n="board.home">Início</div>
+
+        <!--
+            Abas de contexto da prancha raiz (Todas / Em Casa / Terapia / Escola).
+            Os botões são gerados pelo app.js com contador por contexto.
+        -->
+        <div id="context-tabs" class="context-tabs" role="tablist" aria-label="Contextos da prancha"></div>
+        <div id="context-info" class="context-info" role="status" aria-live="polite" hidden></div>
+
+        <!-- Ação rápida dos perfis Terapeuta/Escola (visível só nesses perfis). -->
+        <button type="button" id="workspace-quick-export" class="workspace-quick-export" hidden>
+            <span data-i18n="workspace.quickExport">📤 Exportar Pacote para Família</span>
+        </button>
+
         <div id="sentence-bar" class="sentence-bar" role="status" aria-live="polite">
             <span class="sentence-bar-icon" aria-hidden="true">💬</span>
             <span id="sentence-bar-text" data-i18n="board.phraseHint">Toque nos cards para montar uma frase.</span>
@@ -831,6 +884,68 @@
                 data-i18n="modal.close"
             >
                 FECHAR
+            </button>
+        </div>
+    </div>
+
+    <!--
+        ============================================================
+        MODAL DE SELEÇÃO DE IMPRESSÃO (PDF SEGMENTADO)
+
+        Escolhe o recorte da prancha antes de gerar o PDF. No modo
+        "Todas", pdf-service.js separa os contextos com quebra de
+        página obrigatória entre eles.
+        ============================================================
+    -->
+    <div
+        id="print-selection-modal"
+        class="modal modal-centered"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="print-selection-title"
+    >
+        <div class="picker-sheet">
+            <h2 id="print-selection-title" data-i18n="printBoard.title">Imprimir Prancha</h2>
+
+            <div class="print-options" role="radiogroup" aria-labelledby="print-selection-title">
+                <label class="print-option">
+                    <input type="radio" name="print-scope" value="all" checked>
+                    <span data-i18n="printBoard.all">🖨️ Todas as Pranchas (PDF Completo Separado)</span>
+                </label>
+                <label class="print-option">
+                    <input type="radio" name="print-scope" value="home">
+                    <span data-i18n="printBoard.home">🏠 Somente Prancha Pessoal / Em Casa</span>
+                </label>
+                <label class="print-option">
+                    <input type="radio" name="print-scope" value="therapy">
+                    <span data-i18n="printBoard.therapy">🩺 Somente Prancha da Terapia</span>
+                </label>
+                <label class="print-option">
+                    <input type="radio" name="print-scope" value="school">
+                    <span data-i18n="printBoard.school">🏫 Somente Prancha da Escola</span>
+                </label>
+            </div>
+
+            <div class="form-group" id="print-pack-group" hidden>
+                <label for="print-pack-select" data-i18n="printBoard.packLabel">Pacote específico (opcional):</label>
+                <select id="print-pack-select"></select>
+            </div>
+
+            <button
+                type="button"
+                class="btn btn-primary"
+                id="btn-print-confirm"
+                data-i18n="printBoard.generate"
+            >
+                Gerar PDF
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-secondary btn-close-modal"
+                data-i18n="modal.cancel"
+            >
+                CANCELAR
             </button>
         </div>
     </div>

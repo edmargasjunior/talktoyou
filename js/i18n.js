@@ -189,6 +189,47 @@
                                 "retry": "Vamos tentar de novo."
                         }
                 },
+                "workspace": {
+                        "profileTitle": "Perfil de uso deste aparelho",
+                        "profileHelp": "O perfil só organiza a tela inicial e destaca as ações do seu contexto. Nenhum card é apagado ao trocar de perfil.",
+                        "family": "🏠 Família / Aluno",
+                        "therapist": "🩺 Terapeuta / Clínica",
+                        "school": "🏫 Escola / Professor (AEE)",
+                        "quickExport": "📤 Exportar Pacote para Família",
+                        "quickExportSchool": "📤 Exportar Pacote para o Aluno",
+                        "receivePack": "Receber Pacote (Terapeuta / Escola)",
+                        "receivePackHelp": "Adiciona atividades novas à prancha sem apagar os cards atuais.",
+                        "exportPack": "Exportar Pacote (Terapeuta / Escola)",
+                        "backupGroup": "💾 Backup Completo (Salvar / Restaurar Tudo)",
+                        "saveBackup": "Salvar Backup Completo",
+                        "restoreBackup": "Restaurar Backup Completo",
+                        "restoreBackupHelp": "Restaurar substitui toda a prancha atual pelos dados do arquivo de backup."
+                },
+                "contextTabs": {
+                        "label": "Contextos da prancha",
+                        "all": "Todas",
+                        "home": "🏠 Em Casa",
+                        "therapy": "🩺 Terapia",
+                        "school": "🏫 Escola",
+                        "emptyHome": "Nenhuma pasta pessoal por aqui ainda.",
+                        "emptyTherapy": "Você ainda não recebeu nenhum pacote de terapia. Peça ao terapeuta o arquivo do pacote (.json) e toque em Receber Pacote.",
+                        "emptySchool": "Você ainda não recebeu nenhum pacote da escola. Peça ao professor o arquivo do pacote (.json) e toque em Receber Pacote.",
+                        "receiveButton": "📥 Receber Pacote"
+                },
+                "printBoard": {
+                        "title": "Imprimir Prancha",
+                        "all": "🖨️ Todas as Pranchas (PDF Completo Separado)",
+                        "home": "🏠 Somente Prancha Pessoal / Em Casa",
+                        "therapy": "🩺 Somente Prancha da Terapia",
+                        "school": "🏫 Somente Prancha da Escola",
+                        "packLabel": "Pacote específico (opcional):",
+                        "allPacksOption": "Todos os pacotes desta categoria",
+                        "generate": "Gerar PDF",
+                        "noContent": "Não há pastas para imprimir nesta seleção.",
+                        "sectionHome": "Prancha Pessoal / Em Casa",
+                        "sectionTherapy": "Prancha da Terapia",
+                        "sectionSchool": "Prancha da Escola"
+                },
                 "collab": {
                         "title": "Exportar Pacote (Terapeuta / Escola)",
                         "roleLegend": "Quem está enviando?",
@@ -390,6 +431,47 @@
                                 "retry": "Let's try again."
                         }
                 },
+                "workspace": {
+                        "profileTitle": "How this device is used",
+                        "profileHelp": "The profile only organizes the home screen and highlights your context actions. No card is deleted when switching profiles.",
+                        "family": "🏠 Family / Student",
+                        "therapist": "🩺 Therapist / Clinic",
+                        "school": "🏫 School / Teacher",
+                        "quickExport": "📤 Export Package to Family",
+                        "quickExportSchool": "📤 Export Package to Student",
+                        "receivePack": "Receive Package (Therapist / School)",
+                        "receivePackHelp": "Adds new activities to the board without deleting your current cards.",
+                        "exportPack": "Export Package (Therapist / School)",
+                        "backupGroup": "💾 Full Backup (Save / Restore Everything)",
+                        "saveBackup": "Save Full Backup",
+                        "restoreBackup": "Restore Full Backup",
+                        "restoreBackupHelp": "Restoring replaces the entire current board with the data from the backup file."
+                },
+                "contextTabs": {
+                        "label": "Board contexts",
+                        "all": "All",
+                        "home": "🏠 At Home",
+                        "therapy": "🩺 Therapy",
+                        "school": "🏫 School",
+                        "emptyHome": "No personal folders here yet.",
+                        "emptyTherapy": "You have not received a therapy package yet. Ask the therapist for the package file (.json) and tap Receive Package.",
+                        "emptySchool": "You have not received a school package yet. Ask the teacher for the package file (.json) and tap Receive Package.",
+                        "receiveButton": "📥 Receive Package"
+                },
+                "printBoard": {
+                        "title": "Print Board",
+                        "all": "🖨️ All Boards (Complete PDF, Separated)",
+                        "home": "🏠 Personal / At Home Board Only",
+                        "therapy": "🩺 Therapy Board Only",
+                        "school": "🏫 School Board Only",
+                        "packLabel": "Specific package (optional):",
+                        "allPacksOption": "All packages in this category",
+                        "generate": "Generate PDF",
+                        "noContent": "There are no folders to print in this selection.",
+                        "sectionHome": "Personal / At Home Board",
+                        "sectionTherapy": "Therapy Board",
+                        "sectionSchool": "School Board"
+                },
                 "collab": {
                         "title": "Export Package (Therapist / School)",
                         "roleLegend": "Who is sending this?",
@@ -590,6 +672,47 @@
                                 "continue": "Continúe",
                                 "retry": "Intentemos de nuevo."
                         }
+                },
+                "workspace": {
+                        "profileTitle": "Perfil de uso de este dispositivo",
+                        "profileHelp": "El perfil solo organiza la pantalla inicial y destaca las acciones de su contexto. Ninguna tarjeta se borra al cambiar de perfil.",
+                        "family": "🏠 Familia / Alumno",
+                        "therapist": "🩺 Terapeuta / Clínica",
+                        "school": "🏫 Escuela / Profesor",
+                        "quickExport": "📤 Exportar Paquete a la Familia",
+                        "quickExportSchool": "📤 Exportar Paquete al Alumno",
+                        "receivePack": "Recibir Paquete (Terapeuta / Escuela)",
+                        "receivePackHelp": "Agrega actividades nuevas al tablero sin borrar sus tarjetas actuales.",
+                        "exportPack": "Exportar Paquete (Terapeuta / Escuela)",
+                        "backupGroup": "💾 Copia Completa (Guardar / Restaurar Todo)",
+                        "saveBackup": "Guardar Copia Completa",
+                        "restoreBackup": "Restaurar Copia Completa",
+                        "restoreBackupHelp": "Restaurar reemplaza todo el tablero actual con los datos del archivo de copia."
+                },
+                "contextTabs": {
+                        "label": "Contextos del tablero",
+                        "all": "Todas",
+                        "home": "🏠 En Casa",
+                        "therapy": "🩺 Terapia",
+                        "school": "🏫 Escuela",
+                        "emptyHome": "Aún no hay carpetas personales por aquí.",
+                        "emptyTherapy": "Aún no recibió ningún paquete de terapia. Pida al terapeuta el archivo del paquete (.json) y toque Recibir Paquete.",
+                        "emptySchool": "Aún no recibió ningún paquete de la escuela. Pida al profesor el archivo del paquete (.json) y toque Recibir Paquete.",
+                        "receiveButton": "📥 Recibir Paquete"
+                },
+                "printBoard": {
+                        "title": "Imprimir Tablero",
+                        "all": "🖨️ Todos los Tableros (PDF Completo Separado)",
+                        "home": "🏠 Solo Tablero Personal / En Casa",
+                        "therapy": "🩺 Solo Tablero de Terapia",
+                        "school": "🏫 Solo Tablero de la Escuela",
+                        "packLabel": "Paquete específico (opcional):",
+                        "allPacksOption": "Todos los paquetes de esta categoría",
+                        "generate": "Generar PDF",
+                        "noContent": "No hay carpetas para imprimir en esta selección.",
+                        "sectionHome": "Tablero Personal / En Casa",
+                        "sectionTherapy": "Tablero de Terapia",
+                        "sectionSchool": "Tablero de la Escuela"
                 },
                 "collab": {
                         "title": "Exportar Paquete (Terapeuta / Escuela)",

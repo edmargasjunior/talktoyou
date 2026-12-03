@@ -200,6 +200,7 @@ async function initializeApplication() {
         }
 
         bindInterfaceEvents();
+        loadWorkspaceProfile();
         configureAndroidBackButton();
         configureItemTypeBehavior();
         initializeInternationalization();
@@ -406,6 +407,8 @@ function applyInterfaceLanguage() {
     if (window.TalkToYouI18n) {
         TalkToYouI18n.applyTranslations();
         updateLanguageLinks();
+        renderWorkspaceProfileUI();
+        renderContextTabs();
         return;
     }
 
@@ -446,7 +449,27 @@ function bindInterfaceEvents() {
     bindClick("btn-manage-items", () => openModal("manage"));
 
     bindClick("btn-export-backup", exportarPrancha);
-    bindClick("btn-export-pdf", exportToPDF);
+    bindClick("btn-export-pdf", openPrintSelectionModal);
+    bindClick("btn-print-confirm", confirmPrintSelection);
+    document.querySelectorAll('input[name="print-scope"]').forEach((radio) => {
+        radio.addEventListener("change", populatePrintPackOptions);
+    });
+    bindClick("btn-receive-collab", () => {
+        const importInput = document.getElementById("input-import-backup");
+        if (importInput) {
+            importInput.click();
+        }
+    });
+    bindClick("workspace-quick-export", openCollabExportModal);
+    document.querySelectorAll(".profile-option").forEach((button) => {
+        button.addEventListener("click", () => {
+            setWorkspaceProfile(button.dataset.profile);
+            const menu = document.getElementById("side-menu");
+            if (menu && menu.classList.contains("open")) {
+                toggleMenu();
+            }
+        });
+    });
     bindClick("btn-export-collab", openCollabExportModal);
     bindClick("btn-collab-select-all", selectAllCollabExportItems);
     bindClick("btn-collab-clear-selection", clearCollabExportSelection);
@@ -972,6 +995,14 @@ async function loadBoard(parentId = 0) {
 
     const items = await db.items.where("parentId").equals(parentId).toArray();
 
+    await renderContextTabs();
+
+    // Abas de contexto: filtram apenas a exibição da raiz (nada muda no banco).
+    let displayedItems = items;
+    if (parentId === 0) {
+        displayedItems = filterRootItemsByContext(items, getStoredCollabPacks(), activeContextTab);
+    }
+
     /*
     ============================================================
     Card virtual do módulo Aprender
@@ -983,19 +1014,49 @@ async function loadBoard(parentId = 0) {
     */
     if (
         parentId === 0 &&
+        (activeContextTab === "all" || activeContextTab === "home") &&
         window.TalkToYouLearning &&
         TalkToYouLearning.isEnabled()
     ) {
-        items.push(TalkToYouLearning.getLearningCard());
+        displayedItems.push(TalkToYouLearning.getLearningCard());
     }
 
 
-    if (items.length === 0) {
-        grid.innerHTML = `
+    if (displayedItems.length === 0) {
+        if (parentId === 0 && activeContextTab !== "all") {
+            grid.innerHTML = "";
+
+            const emptyState = document.createElement("div");
+            emptyState.className = "context-empty";
+
+            const emptyMessage = document.createElement("p");
+            const emptyKeys = {
+                home: "contextTabs.emptyHome",
+                therapy: "contextTabs.emptyTherapy",
+                school: "contextTabs.emptySchool"
+            };
+            emptyMessage.textContent = getText(emptyKeys[activeContextTab] || "board.empty");
+
+            const receiveButton = document.createElement("button");
+            receiveButton.type = "button";
+            receiveButton.className = "btn btn-primary";
+            receiveButton.textContent = getText("contextTabs.receiveButton");
+            receiveButton.addEventListener("click", () => {
+                const importInput = document.getElementById("input-import-backup");
+                if (importInput) {
+                    importInput.click();
+                }
+            });
+
+            emptyState.append(emptyMessage, receiveButton);
+            grid.appendChild(emptyState);
+        } else {
+            grid.innerHTML = `
             <div class="empty-message">
                 ${getText("board.empty")}
             </div>
         `;
+        }
 
         if (window.TalkToYouTelemetry) {
             const boardEndedAt = (typeof performance !== "undefined" && performance.now)
@@ -1006,7 +1067,7 @@ async function loadBoard(parentId = 0) {
         return;
     }
 
-    items.forEach((item) => {
+    displayedItems.forEach((item) => {
         try {
             if (!item || typeof item !== "object") {
                 throw new Error("invalid_board_item");
@@ -3405,6 +3466,318 @@ function openCollabNotesModal(pack) {
 }
 
 /* ----------------------------------------------------------------------
+   10.2 PERFIS DE USO E ABAS DE CONTEXTO (v1.4.0)
+
+   Camada de organização da área de trabalho sobre a mesma prancha:
+   o perfil (family/therapist/school) define a aba inicial e destaca as
+   ações do contexto; as abas filtram apenas a RAIZ exibida. Nenhum item
+   é apagado, movido ou alterado no IndexedDB ao alternar perfil ou aba.
+---------------------------------------------------------------------- */
+
+/** @description Chave localStorage do perfil de uso do dispositivo. @type {string} */
+const WORKSPACE_PROFILE_STORAGE_KEY = "talktoyou_workspace_profile";
+
+/** @description Perfil ativo (family | therapist | school). @type {string} */
+let workspaceProfile = "family";
+
+/** @description Aba de contexto ativa na raiz (all | home | therapy | school). @type {string} */
+let activeContextTab = "all";
+
+/**
+ * @description Normaliza o perfil lido do armazenamento (padrão: family).
+ * @param {*} value - Valor bruto persistido.
+ * @returns {"family"|"therapist"|"school"}
+ */
+function normalizeWorkspaceProfile(value) {
+    return value === "therapist" || value === "school" ? value : "family";
+}
+
+/**
+ * @description Aba de contexto inicial de cada perfil de uso.
+ * @param {string} profile - Perfil normalizado.
+ * @returns {"all"|"therapy"|"school"}
+ */
+function getDefaultContextTabForProfile(profile) {
+    if (profile === "therapist") return "therapy";
+    if (profile === "school") return "school";
+    return "all";
+}
+
+/**
+ * @description Contexto do pacote dono de um item raiz (null se for item da casa).
+ * Traduz o originRole do pacote (therapist/school) para o contexto da aba (therapy/school).
+ * @param {number|string} itemId - ID do item raiz.
+ * @param {Array<object>} packs - Metadados COLLAB_PACK.
+ * @returns {"therapy"|"school"|null}
+ */
+function getPackRoleForRootItemId(itemId, packs) {
+    const pack = (packs || []).find((candidate) =>
+        Array.isArray(candidate.rootItemIds) &&
+        candidate.rootItemIds.some((id) => Number(id) === Number(itemId))
+    );
+    if (!pack) return null;
+    return pack.originRole === "school" ? "school" : "therapy";
+}
+
+/**
+ * @description Contexto de um item da raiz: home (casa), therapy ou school.
+ * @param {object} item - Item com parentId 0.
+ * @param {Array<object>} packs - Metadados COLLAB_PACK.
+ * @returns {"home"|"therapy"|"school"}
+ */
+function classifyRootItemContext(item, packs) {
+    return getPackRoleForRootItemId(item && item.id, packs) || "home";
+}
+
+/**
+ * @description Filtra os itens da raiz pela aba de contexto ativa (puro).
+ * @param {Array<object>} rootItems - Itens com parentId 0.
+ * @param {Array<object>} packs - Metadados COLLAB_PACK.
+ * @param {string} filter - all | home | therapy | school.
+ * @returns {Array<object>} Itens exibidos (cópia; "all" não filtra).
+ */
+function filterRootItemsByContext(rootItems, packs, filter) {
+    const items = Array.isArray(rootItems) ? rootItems : [];
+    if (!filter || filter === "all") {
+        return items.slice();
+    }
+    return items.filter((item) => classifyRootItemContext(item, packs) === filter);
+}
+
+/**
+ * @description Contagem de itens raiz por aba de contexto (puro).
+ * @param {Array<object>} rootItems - Itens com parentId 0.
+ * @param {Array<object>} packs - Metadados COLLAB_PACK.
+ * @returns {{ all: number, home: number, therapy: number, school: number }}
+ */
+function getContextTabCounts(rootItems, packs) {
+    const items = Array.isArray(rootItems) ? rootItems : [];
+    const counts = { all: items.length, home: 0, therapy: 0, school: 0 };
+    items.forEach((item) => {
+        counts[classifyRootItemContext(item, packs)] += 1;
+    });
+    return counts;
+}
+
+/**
+ * @description Carrega o perfil persistido e define a aba inicial correspondente.
+ * @returns {void}
+ */
+function loadWorkspaceProfile() {
+    try {
+        workspaceProfile = normalizeWorkspaceProfile(localStorage.getItem(WORKSPACE_PROFILE_STORAGE_KEY));
+    } catch (_error) {
+        workspaceProfile = "family";
+    }
+    activeContextTab = getDefaultContextTabForProfile(workspaceProfile);
+    renderWorkspaceProfileUI();
+}
+
+/**
+ * @description Alterna o perfil de uso: persiste, foca a aba do contexto e
+ * volta para a raiz. Apenas reorganiza a visão — nenhum dado é apagado.
+ * @param {string} profile - family | therapist | school.
+ * @returns {void}
+ */
+function setWorkspaceProfile(profile) {
+    workspaceProfile = normalizeWorkspaceProfile(profile);
+    try {
+        localStorage.setItem(WORKSPACE_PROFILE_STORAGE_KEY, workspaceProfile);
+    } catch (_error) {
+        // Sem persistência disponível, o perfil vale só para esta sessão.
+    }
+    activeContextTab = getDefaultContextTabForProfile(workspaceProfile);
+    renderWorkspaceProfileUI();
+    loadBoard(0);
+}
+
+/**
+ * @description Sincroniza seletor de perfil, atributo do body e ação rápida.
+ * @returns {void}
+ */
+function renderWorkspaceProfileUI() {
+    document.querySelectorAll(".profile-option").forEach((button) => {
+        const isActive = button.dataset.profile === workspaceProfile;
+        button.setAttribute("aria-pressed", String(isActive));
+        button.classList.toggle("is-active", isActive);
+    });
+    if (document.body) {
+        document.body.dataset.profile = workspaceProfile;
+    }
+    const quickExport = document.getElementById("workspace-quick-export");
+    if (quickExport) {
+        quickExport.hidden = !(workspaceProfile !== "family" && currentParentId === 0 && !isLearningScreen);
+        const quickLabel = quickExport.querySelector("span");
+        if (quickLabel) {
+            quickLabel.textContent = getText(workspaceProfile === "school"
+                ? "workspace.quickExportSchool"
+                : "workspace.quickExport");
+        }
+    }
+}
+
+/**
+ * @description Renderiza as abas de contexto (contadores e seleção) e a linha
+ * de identificação do contexto (terapeuta/especialidade ou escola/professor).
+ * Visível apenas na raiz e fora do módulo Aprender.
+ * @returns {Promise<void>}
+ */
+async function renderContextTabs() {
+    const container = document.getElementById("context-tabs");
+    const info = document.getElementById("context-info");
+    if (!container) return;
+
+    const isVisible = currentParentId === 0 && !isLearningScreen;
+    container.hidden = !isVisible;
+    if (!isVisible) {
+        if (info) info.hidden = true;
+        renderWorkspaceProfileUI();
+        return;
+    }
+
+    container.setAttribute("aria-label", getText("contextTabs.label"));
+
+    let rootItems = [];
+    try {
+        rootItems = await db.items.where("parentId").equals(0).toArray();
+    } catch (_error) {
+        rootItems = [];
+    }
+    const packs = getStoredCollabPacks();
+    const counts = getContextTabCounts(rootItems, packs);
+
+    const tabDefinitions = [
+        { id: "all", label: getText("contextTabs.all") },
+        { id: "home", label: getText("contextTabs.home") },
+        { id: "therapy", label: getText("contextTabs.therapy") },
+        { id: "school", label: getText("contextTabs.school") }
+    ];
+
+    container.innerHTML = "";
+    tabDefinitions.forEach((definition) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "context-tab";
+        button.setAttribute("role", "tab");
+        button.setAttribute("aria-selected", String(activeContextTab === definition.id));
+        button.dataset.contextTab = definition.id;
+
+        const label = document.createElement("span");
+        label.textContent = definition.label;
+        const count = document.createElement("span");
+        count.className = "context-tab-count";
+        count.textContent = String(counts[definition.id] || 0);
+        button.append(label, count);
+
+        button.addEventListener("click", () => {
+            activeContextTab = definition.id;
+            loadBoard(0);
+        });
+        container.appendChild(button);
+    });
+
+    if (info) {
+        const role = activeContextTab === "therapy"
+            ? "therapist"
+            : activeContextTab === "school" ? "school" : null;
+        const rolePacks = role ? packs.filter((pack) => pack.originRole === role) : [];
+        if (rolePacks.length > 0) {
+            info.textContent = rolePacks
+                .map((pack) => {
+                    const icon = pack.originRole === "school" ? "🏫" : "🩺";
+                    const author = String(pack.authorName || "").trim();
+                    const institution = String(pack.institutionOrSpecialty || "").trim();
+                    return `${icon} ${institution ? `${author} · ${institution}` : author}`.trim();
+                })
+                .join("   •   ");
+            info.hidden = false;
+        } else {
+            info.hidden = true;
+        }
+    }
+
+    renderWorkspaceProfileUI();
+}
+
+/**
+ * @description Abre o modal de seleção de impressão (recorte do PDF).
+ * @returns {void}
+ */
+function openPrintSelectionModal() {
+    lastFocusedElement = document.activeElement;
+    closeModals();
+
+    const menu = document.getElementById("side-menu");
+    if (menu && menu.classList.contains("open")) {
+        toggleMenu();
+    }
+
+    populatePrintPackOptions();
+    showModal("print-selection-modal", "btn-print-confirm");
+}
+
+/**
+ * @description Preenche o seletor de pacote específico conforme o recorte
+ * (terapia/escola) escolhido no modal de impressão.
+ * @returns {void}
+ */
+function populatePrintPackOptions() {
+    const group = document.getElementById("print-pack-group");
+    const select = document.getElementById("print-pack-select");
+    if (!group || !select) return;
+
+    const scopeElement = document.querySelector('input[name="print-scope"]:checked');
+    const scope = scopeElement ? scopeElement.value : "all";
+    const role = scope === "therapy" ? "therapist" : scope === "school" ? "school" : null;
+
+    if (!role) {
+        group.hidden = true;
+        select.innerHTML = "";
+        return;
+    }
+
+    const previousValue = select.value;
+    select.innerHTML = "";
+
+    const allOption = document.createElement("option");
+    allOption.value = "";
+    allOption.textContent = getText("printBoard.allPacksOption");
+    select.appendChild(allOption);
+
+    getStoredCollabPacks()
+        .filter((pack) => pack.originRole === role)
+        .forEach((pack) => {
+            const option = document.createElement("option");
+            option.value = String(pack.id);
+            const author = String(pack.authorName || "").trim();
+            const institution = String(pack.institutionOrSpecialty || "").trim();
+            option.textContent = institution ? `${author} · ${institution}` : author;
+            select.appendChild(option);
+        });
+
+    if (previousValue && [...select.options].some((option) => option.value === previousValue)) {
+        select.value = previousValue;
+    }
+    group.hidden = false;
+}
+
+/**
+ * @description Confirma o recorte do modal e gera o PDF segmentado correspondente.
+ * @returns {Promise<void>}
+ */
+async function confirmPrintSelection() {
+    const scopeElement = document.querySelector('input[name="print-scope"]:checked');
+    const scope = scopeElement ? scopeElement.value : "all";
+    const select = document.getElementById("print-pack-select");
+    const packId = (scope === "therapy" || scope === "school") && select && select.value
+        ? select.value
+        : null;
+
+    closeModals();
+    await generateBoardPdf({ scope, packId });
+}
+
+/* ----------------------------------------------------------------------
    11. LIMPEZA DE DADOS LOCAIS
 ---------------------------------------------------------------------- */
 
@@ -3436,7 +3809,8 @@ async function restoreFactoryDefaults() {
             "talktoyou_system_logs",
             "talktoyou_telemetry_metrics",
             "talktoyou_collab_packs",
-            "talktoyou_learning_scope"
+            "talktoyou_learning_scope",
+            "talktoyou_workspace_profile"
         ];
 
         preferenceKeys.forEach((key) => {
@@ -4573,6 +4947,7 @@ async function renderLearningConfigScreen() {
     isLearningScreen = true;
     hideLearningFeedback();
     setLearningBoardPointerLock(false);
+    renderContextTabs();
 
     if (window.TalkToYouLearning) {
         TalkToYouLearning.enterConfigPhase();

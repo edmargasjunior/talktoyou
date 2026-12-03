@@ -621,6 +621,196 @@ header {
     background: rgba(46, 125, 50, 0.92);
 }
 
+/* --- Perfis de uso e abas de contexto (v1.4.0) --- */
+.context-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+}
+
+.context-tabs[hidden] {
+    display: none;
+}
+
+.context-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 2px solid var(--border, #cfd8dc);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--text);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.context-tab[aria-selected="true"] {
+    border-color: var(--primary);
+    background: var(--soft-blue);
+    color: var(--primary-dark);
+}
+
+.context-tab-count {
+    min-width: 22px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.08);
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-align: center;
+}
+
+.context-tab[aria-selected="true"] .context-tab-count {
+    background: var(--primary);
+    color: #fff;
+}
+
+.context-info {
+    margin-bottom: 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted-text);
+}
+
+.context-info[hidden] {
+    display: none;
+}
+
+.workspace-quick-export {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 10px;
+    padding: 10px 16px;
+    min-height: 48px;
+    border: none;
+    border-radius: 999px;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.workspace-quick-export[hidden] {
+    display: none;
+}
+
+.context-empty {
+    grid-column: 1 / -1;
+    padding: 26px 18px;
+    border: 2px dashed var(--border, #cfd8dc);
+    border-radius: 16px;
+    background: #fff;
+    text-align: center;
+}
+
+.context-empty p {
+    margin: 0 0 14px;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+.profile-picker {
+    margin-bottom: 14px;
+}
+
+.profile-picker-title {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 700;
+}
+
+.profile-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.profile-option {
+    min-height: 48px;
+    padding: 10px 14px;
+    border: 2px solid var(--border, #cfd8dc);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--text);
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+}
+
+.profile-option.is-active,
+.profile-option[aria-pressed="true"] {
+    border-color: var(--primary);
+    background: var(--soft-blue);
+    color: var(--primary-dark);
+}
+
+.menu-section-title {
+    padding: 10px 16px 4px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: var(--muted-text);
+    text-transform: uppercase;
+}
+
+.menu-item-help {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--muted-text);
+}
+
+.menu-restore-warning {
+    padding: 0 16px 8px;
+}
+
+/* Perfis Terapeuta/Escola destacam a ação de exportar pacote no menu. */
+body[data-profile="therapist"] #btn-export-collab,
+body[data-profile="school"] #btn-export-collab {
+    background: var(--soft-blue);
+    box-shadow: inset 0 0 0 2px var(--primary);
+    border-radius: 12px;
+    font-weight: 800;
+}
+
+/* --- Seleção de impressão segmentada (v1.4.0) --- */
+.print-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.print-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 10px 12px;
+    border: 2px solid var(--border, #cfd8dc);
+    border-radius: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.print-option input[type="radio"] {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 auto;
+    accent-color: var(--primary);
+}
+
 .collab-notes-btn {
     display: inline-flex;
     align-items: center;

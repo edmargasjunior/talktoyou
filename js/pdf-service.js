@@ -9,11 +9,174 @@
  */
 
 /**
- * @description Exporta todas as pastas e subcards do Dexie para PDF imprimível, respeitando idioma e rótulos exibidos.
- * @returns {Promise<void>} Resolve após salvar o arquivo; retorno antecipado se não houver pastas.
- * @throws {Error} Propagado internamente se jsPDF não estiver carregado; exibe alert ao usuário em falhas gerais.
+ * @description Compatibilidade: imprime todas as pranchas (PDF completo segmentado).
+ * O fluxo principal da interface passa pelo modal de seleção (app.js), que
+ * chama generateBoardPdf com o recorte escolhido.
+ * @returns {Promise<void>}
  */
 async function exportToPDF() {
+    return generateBoardPdf({ scope: "all", packId: null });
+}
+
+/**
+ * @description Metadados dos pacotes colaborativos recebidos (mesma fonte do app.js).
+ * @returns {Array<object>} Lista de pacotes (vazia em qualquer falha de leitura).
+ */
+function getPdfCollabPacks() {
+    try {
+        if (typeof getStoredCollabPacks === "function") {
+            return getStoredCollabPacks();
+        }
+        const parsed = JSON.parse(localStorage.getItem("talktoyou_collab_packs") || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (_error) {
+        return [];
+    }
+}
+
+/**
+ * @description Plano puro de impressão segmentada: separa as pastas raiz em
+ * seções por contexto (casa / terapia / escola), uma seção por pacote recebido.
+ * @param {Array<object>} items - Todos os itens do banco.
+ * @param {Array<object>} packs - Metadados COLLAB_PACK (rootItemIds atuais).
+ * @param {{ scope?: string, packId?: string|null }} [selection] - Recorte escolhido.
+ * @returns {Array<{ context: string, pack: object|null, folderIds: Array<number> }>}
+ * Seções na ordem casa → terapia → escola, sem seções vazias.
+ */
+function buildPdfSections(items, packs, selection) {
+    const scope = selection && ["all", "home", "therapy", "school"].includes(selection.scope)
+        ? selection.scope
+        : "all";
+    const packId = selection && selection.packId != null ? String(selection.packId) : null;
+    const allItems = Array.isArray(items) ? items : [];
+    const packList = Array.isArray(packs) ? packs : [];
+
+    const packByRootId = new Map();
+    packList.forEach((pack) => {
+        (Array.isArray(pack.rootItemIds) ? pack.rootItemIds : []).forEach((id) => {
+            packByRootId.set(Number(id), pack);
+        });
+    });
+
+    const rootFolders = allItems.filter((item) =>
+        item &&
+        item.type === "folder" &&
+        (item.parentId == null ? 0 : Number(item.parentId)) === 0
+    );
+
+    const homeFolderIds = [];
+    const folderIdsByPackId = new Map();
+    rootFolders.forEach((folder) => {
+        const pack = packByRootId.get(Number(folder.id));
+        if (pack) {
+            const key = String(pack.id);
+            if (!folderIdsByPackId.has(key)) {
+                folderIdsByPackId.set(key, []);
+            }
+            folderIdsByPackId.get(key).push(Number(folder.id));
+        } else {
+            homeFolderIds.push(Number(folder.id));
+        }
+    });
+
+    const sections = [];
+    if (scope === "all" || scope === "home") {
+        sections.push({ context: "home", pack: null, folderIds: homeFolderIds });
+    }
+
+    const appendRoleSections = (originRole, context) => {
+        packList
+            .filter((pack) => pack.originRole === originRole)
+            .filter((pack) => !packId || String(pack.id) === packId)
+            .forEach((pack) => {
+                sections.push({
+                    context,
+                    pack,
+                    folderIds: folderIdsByPackId.get(String(pack.id)) || []
+                });
+            });
+    };
+
+    if (scope === "all" || scope === "therapy") {
+        appendRoleSections("therapist", "therapy");
+    }
+    if (scope === "all" || scope === "school") {
+        appendRoleSections("school", "school");
+    }
+
+    return sections.filter((section) => section.folderIds.length > 0);
+}
+
+/**
+ * @description Título da seção de contexto no cabeçalho da primeira página dela.
+ * @param {{ context: string }} section - Seção de buildPdfSections.
+ * @returns {string}
+ */
+function getPdfSectionTitle(section) {
+    const fallback = {
+        home: "Prancha Pessoal / Em Casa",
+        therapy: "Prancha da Terapia",
+        school: "Prancha da Escola"
+    };
+    const key = {
+        home: "printBoard.sectionHome",
+        therapy: "printBoard.sectionTherapy",
+        school: "printBoard.sectionSchool"
+    }[section.context] || "printBoard.sectionHome";
+
+    return typeof getText === "function"
+        ? (getText(key) || fallback[section.context] || fallback.home)
+        : (fallback[section.context] || fallback.home);
+}
+
+/**
+ * @description Subtítulo da seção: identifica terapeuta/especialidade ou escola/professor.
+ * @param {{ context: string, pack: object|null }} section - Seção de buildPdfSections.
+ * @returns {string} Vazio na seção pessoal.
+ */
+function getPdfSectionSubtitle(section) {
+    if (!section.pack) {
+        return "";
+    }
+    const author = String(section.pack.authorName || "").trim();
+    const institution = String(section.pack.institutionOrSpecialty || "").trim();
+    return institution ? `${author} · ${institution}` : author;
+}
+
+/**
+ * @description Cabeçalho da primeira página de uma seção: faixa do contexto,
+ * nome da pasta logo abaixo e identificação do pacote (autor · instituição).
+ * @param {import('jspdf').jsPDF} doc - Instância do documento PDF.
+ * @param {object} section - Seção de buildPdfSections.
+ * @param {string} folderTitle - Nome da pasta (já traduzido).
+ * @returns {void}
+ */
+function drawPdfSectionHeader(doc, section, folderTitle) {
+    drawPdfHeader(doc, getPdfSectionTitle(section));
+
+    doc.setFontSize(13);
+    doc.setFont("Helvetica", "bold");
+    doc.setTextColor(0);
+    doc.text(String(folderTitle || "").toUpperCase().slice(0, 40), 105, 37, { align: "center" });
+
+    const subtitle = getPdfSectionSubtitle(section);
+    if (subtitle) {
+        doc.setFontSize(10);
+        doc.setFont("Helvetica", "normal");
+        doc.text(subtitle.slice(0, 70), 105, 43, { align: "center" });
+    }
+}
+
+/**
+ * @description Gera o PDF da prancha no recorte escolhido (segmentado por contexto).
+ * Regra obrigatória: cada pasta começa em página própria e a transição entre
+ * contextos sempre passa por doc.addPage() explícito — nunca dois contextos
+ * dividem a mesma página.
+ * @param {{ scope?: string, packId?: string|null }} [selection] - Recorte do modal de impressão.
+ * @returns {Promise<void>} Resolve após salvar o arquivo; retorno antecipado se não houver pastas.
+ * @throws {Error} Não propaga; exibe alert ao usuário em falhas gerais.
+ */
+async function generateBoardPdf(selection = { scope: "all", packId: null }) {
     const menu = document.getElementById("side-menu");
 
     if (typeof toggleMenu === "function" && menu && menu.classList.contains("open")) {
@@ -28,40 +191,67 @@ async function exportToPDF() {
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF();
 
-        const folders = await db.items.where("type").equals("folder").toArray();
+        const allItems = await db.items.toArray();
+        const sections = buildPdfSections(allItems, getPdfCollabPacks(), selection);
 
-        if (folders.length === 0) {
-            alert(typeof getText === "function" ? getText("pdfNeedFolder") : "Crie uma pasta antes de imprimir.");
+        if (sections.length === 0) {
+            alert(typeof getText === "function"
+                ? (getText("printBoard.noContent") || getText("messages.pdfNeedFolder"))
+                : "Crie uma pasta antes de imprimir.");
             return;
         }
 
-        for (let folderIndex = 0; folderIndex < folders.length; folderIndex++) {
-            const currentFolder = folders[folderIndex];
-
-            if (folderIndex > 0) {
-                doc.addPage();
+        const itemsById = new Map(allItems.map((item) => [Number(item.id), item]));
+        const childrenByParent = new Map();
+        allItems.forEach((item) => {
+            const parentId = item.parentId == null ? 0 : Number(item.parentId);
+            if (!childrenByParent.has(parentId)) {
+                childrenByParent.set(parentId, []);
             }
+            childrenByParent.get(parentId).push(item);
+        });
 
-            const folderTitle = getPdfLabel(currentFolder);
+        let isFirstPage = true;
 
-            drawPdfHeader(doc, folderTitle);
+        for (const section of sections) {
+            for (let folderIndex = 0; folderIndex < section.folderIds.length; folderIndex++) {
+                const currentFolder = itemsById.get(section.folderIds[folderIndex]);
+                if (!currentFolder) {
+                    continue;
+                }
 
-            const subcards = await db.items
-                .where("parentId")
-                .equals(currentFolder.id)
-                .toArray();
+                // Quebra de página obrigatória entre pastas e, sobretudo, entre
+                // o fim de um contexto e o início do próximo (nova seção).
+                if (!isFirstPage) {
+                    doc.addPage();
+                }
+                isFirstPage = false;
 
-            await drawCardsGrid(doc, subcards, folderTitle);
+                const folderTitle = getPdfLabel(currentFolder);
+                const isSectionStart = folderIndex === 0;
+
+                if (isSectionStart) {
+                    drawPdfSectionHeader(doc, section, folderTitle);
+                } else {
+                    drawPdfHeader(doc, folderTitle);
+                }
+
+                const subcards = childrenByParent.get(Number(currentFolder.id)) || [];
+                await drawCardsGrid(doc, subcards, folderTitle, isSectionStart ? 50 : 40);
+            }
         }
 
         const lang = window.TalkToYouI18n
             ? TalkToYouI18n.getCurrentLanguage()
             : "pt-BR";
+        const scopeSuffix = selection && selection.scope && selection.scope !== "all"
+            ? `_${selection.scope}`
+            : "";
 
-        doc.save(`Prancha_TalkToYou_${lang}.pdf`);
+        doc.save(`Prancha_TalkToYou${scopeSuffix}_${lang}.pdf`);
     } catch (error) {
         console.error("Erro crítico durante a geração do documento PDF:", error);
-        alert(typeof getText === "function" ? getText("pdfError") : "Erro ao gerar PDF.");
+        alert(typeof getText === "function" ? getText("messages.pdfError") : "Erro ao gerar PDF.");
     }
 }
 
@@ -105,9 +295,9 @@ function drawPdfHeader(doc, title, continuation = false) {
  * @param {string} folderTitle - Título para páginas de continuação.
  * @returns {Promise<void>}
  */
-async function drawCardsGrid(doc, subcards, folderTitle) {
+async function drawCardsGrid(doc, subcards, folderTitle, startY = 40) {
     let currentX = 15;
-    let currentY = 40;
+    let currentY = startY;
 
     const cardWidth = 40;
     const cardHeight = 45;
