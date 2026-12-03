@@ -461,10 +461,16 @@
         <div id="context-tabs" class="context-tabs" role="tablist" aria-label="Contextos da prancha"></div>
         <div id="context-info" class="context-info" role="status" aria-live="polite" hidden></div>
 
-        <!-- Ação rápida dos perfis Terapeuta/Escola (visível só nesses perfis). -->
-        <button type="button" id="workspace-quick-export" class="workspace-quick-export" hidden>
-            <span data-i18n="workspace.quickExport">📤 Exportar Pacote para Família</span>
-        </button>
+        <!--
+            Ações do contexto profissional (perfis Terapeuta/Escola):
+            novo paciente/aluno, exportar pacote e modelo inicial.
+            Rótulos e visibilidade são controlados pelo app.js por perfil.
+        -->
+        <div id="workspace-actions" class="workspace-actions" hidden>
+            <button type="button" id="workspace-new-item" class="btn btn-primary workspace-action"></button>
+            <button type="button" id="workspace-quick-export" class="btn btn-secondary workspace-action"></button>
+            <button type="button" id="workspace-preload" class="btn btn-secondary workspace-action"></button>
+        </div>
 
         <div id="sentence-bar" class="sentence-bar" role="status" aria-live="polite">
             <span class="sentence-bar-icon" aria-hidden="true">💬</span>

@@ -461,6 +461,8 @@ function bindInterfaceEvents() {
         }
     });
     bindClick("workspace-quick-export", openCollabExportModal);
+    bindClick("workspace-new-item", openNewContextItemModal);
+    bindClick("workspace-preload", generatePreloadTemplate);
     document.querySelectorAll(".profile-option").forEach((button) => {
         button.addEventListener("click", () => {
             setWorkspaceProfile(button.dataset.profile);
@@ -997,10 +999,14 @@ async function loadBoard(parentId = 0) {
 
     await renderContextTabs();
 
-    // Abas de contexto: filtram apenas a exibição da raiz (nada muda no banco).
+    // Contextos isolados: filtram apenas a exibição da raiz (nada muda no banco).
     let displayedItems = items;
+    let effectiveContextTab = "home";
     if (parentId === 0) {
-        displayedItems = filterRootItemsByContext(items, getStoredCollabPacks(), activeContextTab);
+        const packs = getStoredCollabPacks();
+        const counts = getContextTabCounts(items, packs);
+        effectiveContextTab = resolveEffectiveContextTab(workspaceProfile, activeContextTab, counts);
+        displayedItems = filterRootItemsByContext(items, packs, effectiveContextTab);
     }
 
     /*
@@ -1014,7 +1020,7 @@ async function loadBoard(parentId = 0) {
     */
     if (
         parentId === 0 &&
-        (activeContextTab === "all" || activeContextTab === "home") &&
+        effectiveContextTab === "home" &&
         window.TalkToYouLearning &&
         TalkToYouLearning.isEnabled()
     ) {
@@ -1023,33 +1029,34 @@ async function loadBoard(parentId = 0) {
 
 
     if (displayedItems.length === 0) {
-        if (parentId === 0 && activeContextTab !== "all") {
-            grid.innerHTML = "";
+        const triggerImportInput = () => {
+            const importInput = document.getElementById("input-import-backup");
+            if (importInput) {
+                importInput.click();
+            }
+        };
 
-            const emptyState = document.createElement("div");
-            emptyState.className = "context-empty";
-
-            const emptyMessage = document.createElement("p");
-            const emptyKeys = {
-                home: "contextTabs.emptyHome",
-                therapy: "contextTabs.emptyTherapy",
-                school: "contextTabs.emptySchool"
-            };
-            emptyMessage.textContent = getText(emptyKeys[activeContextTab] || "board.empty");
-
-            const receiveButton = document.createElement("button");
-            receiveButton.type = "button";
-            receiveButton.className = "btn btn-primary";
-            receiveButton.textContent = getText("contextTabs.receiveButton");
-            receiveButton.addEventListener("click", () => {
-                const importInput = document.getElementById("input-import-backup");
-                if (importInput) {
-                    importInput.click();
-                }
+        if (parentId === 0 && workspaceProfile !== "family") {
+            // Modo profissional: convite para criar, nunca "peça ao terapeuta".
+            renderBoardEmptyState(grid, {
+                message: getText(workspaceProfile === "school"
+                    ? "contextTabs.emptySchoolOwn"
+                    : "contextTabs.emptyTherapistOwn"),
+                primaryLabel: getText(workspaceProfile === "school"
+                    ? "workspace.newStudent"
+                    : "workspace.newPatient"),
+                onPrimary: () => openNewContextItemModal(),
+                secondaryLabel: getText("workspace.importPackage"),
+                onSecondary: triggerImportInput
             });
-
-            emptyState.append(emptyMessage, receiveButton);
-            grid.appendChild(emptyState);
+        } else if (parentId === 0 && effectiveContextTab !== "home") {
+            renderBoardEmptyState(grid, {
+                message: getText(effectiveContextTab === "school"
+                    ? "contextTabs.emptySchool"
+                    : "contextTabs.emptyTherapy"),
+                primaryLabel: getText("contextTabs.receiveButton"),
+                onPrimary: triggerImportInput
+            });
         } else {
             grid.innerHTML = `
             <div class="empty-message">
@@ -2106,7 +2113,11 @@ async function saveCRUDItem() {
 
             await db.items.update(numericId, data);
         } else {
-            await db.items.add(data);
+            const newItemId = await db.items.add(data);
+            // Criação na raiz em perfil profissional registra o contexto.
+            if (Number(data.parentId) === 0) {
+                registerContextRootForCurrentProfile(newItemId);
+            }
         }
 
         closeModals();
@@ -2130,6 +2141,7 @@ async function deleteItem() {
     if (!confirm(getText("messages.confirmDelete"))) return;
 
     await deleteItemAndChildren(id);
+    unregisterContextRoot(id);
 
     closeModals();
     await loadBoard(0);
@@ -3480,8 +3492,8 @@ const WORKSPACE_PROFILE_STORAGE_KEY = "talktoyou_workspace_profile";
 /** @description Perfil ativo (family | therapist | school). @type {string} */
 let workspaceProfile = "family";
 
-/** @description Aba de contexto ativa na raiz (all | home | therapy | school). @type {string} */
-let activeContextTab = "all";
+/** @description Aba de contexto ativa na raiz (home | therapy | school). @type {string} */
+let activeContextTab = "home";
 
 /**
  * @description Normaliza o perfil lido do armazenamento (padrão: family).
@@ -3500,7 +3512,7 @@ function normalizeWorkspaceProfile(value) {
 function getDefaultContextTabForProfile(profile) {
     if (profile === "therapist") return "therapy";
     if (profile === "school") return "school";
-    return "all";
+    return "home";
 }
 
 /**
@@ -3519,44 +3531,166 @@ function getPackRoleForRootItemId(itemId, packs) {
     return pack.originRole === "school" ? "school" : "therapy";
 }
 
+/** @description Chave localStorage das pastas raiz criadas em cada contexto profissional. @type {string} */
+const CONTEXT_ROOTS_STORAGE_KEY = "talktoyou_context_roots";
+
+/**
+ * @description Lê o registro de pastas raiz por contexto (criadas nos perfis
+ * Terapeuta/Escola). Complementa os pacotes COLLAB_PACK recebidos.
+ * @returns {{ therapy: Array<number>, school: Array<number> }}
+ */
+function getStoredContextRoots() {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(CONTEXT_ROOTS_STORAGE_KEY) || "{}");
+        const sanitize = (list) => Array.isArray(list)
+            ? [...new Set(list.map(Number).filter((id) => Number.isFinite(id) && id > 0))]
+            : [];
+        return {
+            therapy: sanitize(parsed && parsed.therapy),
+            school: sanitize(parsed && parsed.school)
+        };
+    } catch (_error) {
+        return { therapy: [], school: [] };
+    }
+}
+
+/**
+ * @description Persiste o registro de pastas raiz por contexto.
+ * @param {{ therapy: Array<number>, school: Array<number> }} roots - Registro completo.
+ * @returns {void}
+ */
+function saveStoredContextRoots(roots) {
+    try {
+        localStorage.setItem(CONTEXT_ROOTS_STORAGE_KEY, JSON.stringify(roots));
+    } catch (_error) {
+        // Cota cheia não deve quebrar a criação do item já salvo.
+    }
+}
+
+/**
+ * @description Registra uma pasta raiz recém-criada no contexto informado.
+ * @param {string} context - therapy | school.
+ * @param {number|string} itemId - ID criado no IndexedDB.
+ * @returns {void}
+ */
+function registerContextRoot(context, itemId) {
+    if (context !== "therapy" && context !== "school") return;
+    const numericId = Number(itemId);
+    if (!Number.isFinite(numericId) || numericId <= 0) return;
+    const roots = getStoredContextRoots();
+    if (!roots[context].includes(numericId)) {
+        roots[context].push(numericId);
+        saveStoredContextRoots(roots);
+    }
+}
+
+/**
+ * @description Registra item raiz no contexto do perfil ativo (profissional).
+ * No perfil Família, nada é registrado: o item pertence a Em Casa.
+ * @param {number|string} itemId - ID criado no IndexedDB.
+ * @returns {void}
+ */
+function registerContextRootForCurrentProfile(itemId) {
+    if (workspaceProfile === "therapist") {
+        registerContextRoot("therapy", itemId);
+    } else if (workspaceProfile === "school") {
+        registerContextRoot("school", itemId);
+    }
+}
+
+/**
+ * @description Remove um ID do registro de contextos (ex.: pasta excluída).
+ * @param {number|string} itemId - ID removido do IndexedDB.
+ * @returns {void}
+ */
+function unregisterContextRoot(itemId) {
+    const numericId = Number(itemId);
+    const roots = getStoredContextRoots();
+    roots.therapy = roots.therapy.filter((id) => id !== numericId);
+    roots.school = roots.school.filter((id) => id !== numericId);
+    saveStoredContextRoots(roots);
+}
+
 /**
  * @description Contexto de um item da raiz: home (casa), therapy ou school.
+ * Vale o registro de criação no perfil (talktoyou_context_roots) ou o pacote
+ * COLLAB_PACK dono da raiz; todo o restante pertence a Em Casa (retrocompatível).
  * @param {object} item - Item com parentId 0.
  * @param {Array<object>} packs - Metadados COLLAB_PACK.
+ * @param {object} [contextRoots] - Registro de getStoredContextRoots.
  * @returns {"home"|"therapy"|"school"}
  */
-function classifyRootItemContext(item, packs) {
-    return getPackRoleForRootItemId(item && item.id, packs) || "home";
+function classifyRootItemContext(item, packs, contextRoots) {
+    const itemId = Number(item && item.id);
+    const roots = contextRoots || getStoredContextRoots();
+    if ((roots.therapy || []).includes(itemId)) return "therapy";
+    if ((roots.school || []).includes(itemId)) return "school";
+    return getPackRoleForRootItemId(itemId, packs) || "home";
 }
 
 /**
- * @description Filtra os itens da raiz pela aba de contexto ativa (puro).
+ * @description Filtra os itens da raiz por um contexto (puro, isolamento estrito).
  * @param {Array<object>} rootItems - Itens com parentId 0.
  * @param {Array<object>} packs - Metadados COLLAB_PACK.
- * @param {string} filter - all | home | therapy | school.
- * @returns {Array<object>} Itens exibidos (cópia; "all" não filtra).
+ * @param {string} filter - home | therapy | school.
+ * @param {object} [contextRoots] - Registro de getStoredContextRoots.
+ * @returns {Array<object>} Somente os itens do contexto pedido.
  */
-function filterRootItemsByContext(rootItems, packs, filter) {
+function filterRootItemsByContext(rootItems, packs, filter, contextRoots) {
     const items = Array.isArray(rootItems) ? rootItems : [];
-    if (!filter || filter === "all") {
-        return items.slice();
-    }
-    return items.filter((item) => classifyRootItemContext(item, packs) === filter);
+    const effective = ["home", "therapy", "school"].includes(filter) ? filter : "home";
+    const roots = contextRoots || getStoredContextRoots();
+    return items.filter((item) => classifyRootItemContext(item, packs, roots) === effective);
 }
 
 /**
- * @description Contagem de itens raiz por aba de contexto (puro).
+ * @description Contagem de itens raiz por contexto (puro).
  * @param {Array<object>} rootItems - Itens com parentId 0.
  * @param {Array<object>} packs - Metadados COLLAB_PACK.
- * @returns {{ all: number, home: number, therapy: number, school: number }}
+ * @param {object} [contextRoots] - Registro de getStoredContextRoots.
+ * @returns {{ home: number, therapy: number, school: number }}
  */
-function getContextTabCounts(rootItems, packs) {
+function getContextTabCounts(rootItems, packs, contextRoots) {
     const items = Array.isArray(rootItems) ? rootItems : [];
-    const counts = { all: items.length, home: 0, therapy: 0, school: 0 };
+    const roots = contextRoots || getStoredContextRoots();
+    const counts = { home: 0, therapy: 0, school: 0 };
     items.forEach((item) => {
-        counts[classifyRootItemContext(item, packs)] += 1;
+        counts[classifyRootItemContext(item, packs, roots)] += 1;
     });
     return counts;
+}
+
+/**
+ * @description Abas de contexto visíveis para o perfil (isolamento estrito):
+ * perfis profissionais não têm barra de abas; a Família só vê a barra quando
+ * existe algum item de terapia ou escola, e só com as abas que têm itens.
+ * @param {string} profile - Perfil ativo.
+ * @param {{ home: number, therapy: number, school: number }} counts - Contagens.
+ * @returns {Array<string>} IDs das abas visíveis (vazio = barra oculta).
+ */
+function getVisibleContextTabs(profile, counts) {
+    if (profile !== "family") return [];
+    const safeCounts = counts || {};
+    const hasTherapy = (safeCounts.therapy || 0) > 0;
+    const hasSchool = (safeCounts.school || 0) > 0;
+    if (!hasTherapy && !hasSchool) return [];
+    const tabs = ["home"];
+    if (hasTherapy) tabs.push("therapy");
+    if (hasSchool) tabs.push("school");
+    return tabs;
+}
+
+/**
+ * @description Contexto efetivamente exibido na raiz para o perfil ativo.
+ * @param {string} profile - Perfil ativo.
+ * @param {string} activeTab - Aba escolhida pela Família.
+ * @param {object} counts - Contagens de getContextTabCounts.
+ * @returns {"home"|"therapy"|"school"}
+ */
+function resolveEffectiveContextTab(profile, activeTab, counts) {
+    if (profile === "therapist") return "therapy";
+    if (profile === "school") return "school";
+    return getVisibleContextTabs(profile, counts).includes(activeTab) ? activeTab : "home";
 }
 
 /**
@@ -3604,16 +3738,198 @@ function renderWorkspaceProfileUI() {
     if (document.body) {
         document.body.dataset.profile = workspaceProfile;
     }
-    const quickExport = document.getElementById("workspace-quick-export");
-    if (quickExport) {
-        quickExport.hidden = !(workspaceProfile !== "family" && currentParentId === 0 && !isLearningScreen);
-        const quickLabel = quickExport.querySelector("span");
-        if (quickLabel) {
-            quickLabel.textContent = getText(workspaceProfile === "school"
+    const actions = document.getElementById("workspace-actions");
+    if (actions) {
+        const isProfessional = workspaceProfile !== "family";
+        const atRoot = currentParentId === 0 && !isLearningScreen;
+        actions.hidden = !isProfessional;
+
+        const newItemButton = document.getElementById("workspace-new-item");
+        if (newItemButton) {
+            newItemButton.hidden = !atRoot;
+            newItemButton.textContent = getText(workspaceProfile === "school"
+                ? "workspace.newStudent"
+                : "workspace.newPatient");
+        }
+
+        const quickExport = document.getElementById("workspace-quick-export");
+        if (quickExport) {
+            quickExport.hidden = !atRoot;
+            quickExport.textContent = getText(workspaceProfile === "school"
                 ? "workspace.quickExportSchool"
                 : "workspace.quickExport");
         }
+
+        const preloadButton = document.getElementById("workspace-preload");
+        if (preloadButton) {
+            preloadButton.hidden = isLearningScreen;
+            preloadButton.textContent = getText("workspace.preload");
+        }
     }
+}
+
+/**
+ * @description Abre o modal de criação já configurado como Pasta (paciente/aluno).
+ * @returns {Promise<void>}
+ */
+async function openNewContextItemModal() {
+    await openModal("add");
+    const typeSelect = document.getElementById("item-type");
+    if (typeSelect) {
+        typeSelect.value = "folder";
+        updateItemTypeFormVisibility();
+    }
+    const labelInput = document.getElementById("item-label");
+    if (labelInput) {
+        labelInput.focus();
+    }
+}
+
+/**
+ * @description Modelo inicial enxuto para Terapeuta/Escola (pastas temáticas
+ * com cards essenciais e systemKeys oficiais, editável livremente depois).
+ * @returns {Array<{ label: string, systemKey: string, composeMode: boolean, cards: Array<{ label: string, systemKey: string }> }>}
+ */
+function buildPreloadTemplate() {
+    const group = (labelKey, systemKey, composeMode, cards) => ({
+        label: getText(labelKey),
+        systemKey,
+        composeMode,
+        cards: cards.map(([cardKey, cardSystemKey]) => ({
+            label: getText(cardKey),
+            systemKey: cardSystemKey
+        }))
+    });
+
+    return [
+        group("preload.groupWant", "want", true, [
+            ["preload.cardWater", "water"],
+            ["preload.cardEat", "want_comer"],
+            ["preload.cardBathroom", "bathroom"],
+            ["preload.cardHelp", "help"]
+        ]),
+        group("preload.groupFeelings", "feelings", false, [
+            ["preload.cardHappy", "happy"],
+            ["preload.cardSad", "sad"],
+            ["preload.cardPain", "pain"],
+            ["preload.cardTired", "feelings_cansado"]
+        ]),
+        group("preload.groupActivities", "routine", false, [
+            ["preload.cardPlay", "want_brincar"],
+            ["preload.cardStudy", "school"],
+            ["preload.cardRest", "want_sleep"]
+        ])
+    ];
+}
+
+/**
+ * @description Insere o modelo inicial dentro da pasta alvo.
+ * @param {number} targetParentId - Pasta que receberá as pastas temáticas.
+ * @returns {Promise<number>} Quantidade de itens criados.
+ */
+async function insertPreloadTemplate(targetParentId) {
+    const template = buildPreloadTemplate();
+    let createdCount = 0;
+
+    for (const group of template) {
+        const folderId = await db.items.add({
+            label: group.label,
+            type: "folder",
+            parentId: targetParentId,
+            image: getPlaceholderImage(group.label, group.systemKey),
+            systemKey: group.systemKey,
+            composeMode: group.composeMode === true,
+            alarmTime: "",
+            telephone: ""
+        });
+        createdCount++;
+
+        for (const card of group.cards) {
+            await db.items.add({
+                label: card.label,
+                type: "card",
+                parentId: folderId,
+                image: getPlaceholderImage(card.label, card.systemKey),
+                systemKey: card.systemKey,
+                alarmTime: "",
+                telephone: ""
+            });
+            createdCount++;
+        }
+    }
+
+    return createdCount;
+}
+
+/**
+ * @description Ação ⚡ Modelo Inicial: confirma, insere na pasta atual ou cria
+ * uma pasta modelo registrada no contexto ativo quando acionada na raiz.
+ * @returns {Promise<void>}
+ */
+async function generatePreloadTemplate() {
+    if (!confirm(getText("workspace.preloadConfirm"))) return;
+
+    try {
+        let targetParentId = currentParentId;
+
+        if (targetParentId === 0) {
+            const modelLabel = getText("workspace.modelFolder");
+            targetParentId = await db.items.add({
+                label: modelLabel,
+                type: "folder",
+                parentId: 0,
+                image: getPlaceholderImage(modelLabel),
+                composeMode: false,
+                alarmTime: "",
+                telephone: ""
+            });
+            registerContextRootForCurrentProfile(targetParentId);
+        }
+
+        const createdCount = await insertPreloadTemplate(targetParentId);
+        showAppToast(getText("workspace.preloadDone").replace("{count}", String(createdCount)));
+        await loadBoard(currentParentId);
+    } catch (error) {
+        console.error("Erro ao gerar modelo inicial:", error);
+        alert(getText("messages.saveError"));
+    }
+}
+
+/**
+ * @description Estado vazio contextual da grade (mensagem + ações opcionais).
+ * @param {HTMLElement} grid - Grade da prancha.
+ * @param {{ message: string, primaryLabel?: string, onPrimary?: function, secondaryLabel?: string, onSecondary?: function }} options - Conteúdo e ações.
+ * @returns {void}
+ */
+function renderBoardEmptyState(grid, options) {
+    grid.innerHTML = "";
+
+    const emptyState = document.createElement("div");
+    emptyState.className = "context-empty";
+
+    const message = document.createElement("p");
+    message.textContent = options.message;
+    emptyState.appendChild(message);
+
+    if (options.primaryLabel && typeof options.onPrimary === "function") {
+        const primaryButton = document.createElement("button");
+        primaryButton.type = "button";
+        primaryButton.className = "btn btn-primary";
+        primaryButton.textContent = options.primaryLabel;
+        primaryButton.addEventListener("click", options.onPrimary);
+        emptyState.appendChild(primaryButton);
+    }
+
+    if (options.secondaryLabel && typeof options.onSecondary === "function") {
+        const secondaryButton = document.createElement("button");
+        secondaryButton.type = "button";
+        secondaryButton.className = "btn btn-secondary";
+        secondaryButton.textContent = options.secondaryLabel;
+        secondaryButton.addEventListener("click", options.onSecondary);
+        emptyState.appendChild(secondaryButton);
+    }
+
+    grid.appendChild(emptyState);
 }
 
 /**
@@ -3627,7 +3943,19 @@ async function renderContextTabs() {
     const info = document.getElementById("context-info");
     if (!container) return;
 
-    const isVisible = currentParentId === 0 && !isLearningScreen;
+    let rootItems = [];
+    try {
+        rootItems = await db.items.where("parentId").equals(0).toArray();
+    } catch (_error) {
+        rootItems = [];
+    }
+    const packs = getStoredCollabPacks();
+    const counts = getContextTabCounts(rootItems, packs);
+    const visibleTabs = getVisibleContextTabs(workspaceProfile, counts);
+    const effectiveTab = resolveEffectiveContextTab(workspaceProfile, activeContextTab, counts);
+
+    // Isolamento estrito: sem contextos externos (ou fora da raiz), sem barra.
+    const isVisible = currentParentId === 0 && !isLearningScreen && visibleTabs.length > 0;
     container.hidden = !isVisible;
     if (!isVisible) {
         if (info) info.hidden = true;
@@ -3637,49 +3965,39 @@ async function renderContextTabs() {
 
     container.setAttribute("aria-label", getText("contextTabs.label"));
 
-    let rootItems = [];
-    try {
-        rootItems = await db.items.where("parentId").equals(0).toArray();
-    } catch (_error) {
-        rootItems = [];
-    }
-    const packs = getStoredCollabPacks();
-    const counts = getContextTabCounts(rootItems, packs);
-
-    const tabDefinitions = [
-        { id: "all", label: getText("contextTabs.all") },
-        { id: "home", label: getText("contextTabs.home") },
-        { id: "therapy", label: getText("contextTabs.therapy") },
-        { id: "school", label: getText("contextTabs.school") }
-    ];
+    const tabLabels = {
+        home: getText("contextTabs.home"),
+        therapy: getText("contextTabs.therapy"),
+        school: getText("contextTabs.school")
+    };
 
     container.innerHTML = "";
-    tabDefinitions.forEach((definition) => {
+    visibleTabs.forEach((tabId) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "context-tab";
         button.setAttribute("role", "tab");
-        button.setAttribute("aria-selected", String(activeContextTab === definition.id));
-        button.dataset.contextTab = definition.id;
+        button.setAttribute("aria-selected", String(effectiveTab === tabId));
+        button.dataset.contextTab = tabId;
 
         const label = document.createElement("span");
-        label.textContent = definition.label;
+        label.textContent = tabLabels[tabId];
         const count = document.createElement("span");
         count.className = "context-tab-count";
-        count.textContent = String(counts[definition.id] || 0);
+        count.textContent = String(counts[tabId] || 0);
         button.append(label, count);
 
         button.addEventListener("click", () => {
-            activeContextTab = definition.id;
+            activeContextTab = tabId;
             loadBoard(0);
         });
         container.appendChild(button);
     });
 
     if (info) {
-        const role = activeContextTab === "therapy"
+        const role = effectiveTab === "therapy"
             ? "therapist"
-            : activeContextTab === "school" ? "school" : null;
+            : effectiveTab === "school" ? "school" : null;
         const rolePacks = role ? packs.filter((pack) => pack.originRole === role) : [];
         if (rolePacks.length > 0) {
             info.textContent = rolePacks
@@ -3810,7 +4128,8 @@ async function restoreFactoryDefaults() {
             "talktoyou_telemetry_metrics",
             "talktoyou_collab_packs",
             "talktoyou_learning_scope",
-            "talktoyou_workspace_profile"
+            "talktoyou_workspace_profile",
+            "talktoyou_context_roots"
         ];
 
         preferenceKeys.forEach((key) => {

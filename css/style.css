@@ -682,24 +682,22 @@ header {
     display: none;
 }
 
-.workspace-quick-export {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0 0 10px;
-    padding: 10px 16px;
-    min-height: 48px;
-    border: none;
-    border-radius: 999px;
-    background: var(--primary);
-    color: #fff;
-    font-weight: 800;
-    cursor: pointer;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+/* Ações do contexto profissional (novo paciente/aluno, exportar, pré-carga). */
+.workspace-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
 }
 
-.workspace-quick-export[hidden] {
+.workspace-actions[hidden] {
     display: none;
+}
+
+.workspace-action {
+    flex: 1 1 auto;
+    min-height: 48px;
+    white-space: normal;
 }
 
 .context-empty {
@@ -715,6 +713,10 @@ header {
     margin: 0 0 14px;
     font-weight: 600;
     line-height: 1.45;
+}
+
+.context-empty .btn {
+    margin: 4px;
 }
 
 .profile-picker {
