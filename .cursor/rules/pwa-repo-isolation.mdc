@@ -1,0 +1,16 @@
+---
+description: Isolamento entre o repositório público do PWA e o repositório privado do Mobile
+alwaysApply: true
+---
+
+# Isolamento de repositórios — TalkToYou PWA (raiz)
+
+Este diretório raiz (`D:\sistemas\talktoyou\`) corresponde **exclusivamente** ao repositório público do **TalkToYou PWA**: `https://github.com/edmargasjunior/talktoyou` (visibilidade **PUBLIC**, publicado no GitHub Pages). Todo o código versionado aqui é o PWA em Vanilla JS/HTML/CSS (`index.html`, `js/`, `css/`, `sw.js`, `manifest.json`, `assets/`, `docs/`).
+
+A subpasta `mobile/` pertence a **outro repositório Git separado e privado** (`https://github.com/edmargasjunior/talktoyou-mobile`, visibilidade **PRIVATE**), com `.git` próprio dentro de `mobile/`. Ela está bloqueada pelo `.gitignore` desta raiz (`/mobile/`) e **nunca deve ser incluída em commits deste repositório**.
+
+Regras permanentes para qualquer trabalho nesta raiz:
+
+- Comandos Git do PWA são executados na raiz; comandos Git do app Flutter/Android são executados **de dentro de `mobile/`**, no repositório privado dele.
+- Nunca adicionar, commitar ou enviar código, chaves (`key.properties`, `*.jks`, `*.keystore`), binários (`.apk`/`.aab`) ou documentação interna do `mobile/` para este repositório público.
+- Alterações no PWA (raiz) não devem tocar arquivos dentro de `mobile/`, e vice-versa.

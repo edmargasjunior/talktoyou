@@ -188,6 +188,10 @@
             📤 <span data-i18n="menu.exportBackup">Exportar Backup</span>
         </div>
 
+        <div class="menu-item" id="btn-export-collab">
+            🤝 <span data-i18n="menu.exportCollabPack">Exportar Pacote (Terapeuta / Escola)</span>
+        </div>
+
         <!--
             Importação de backup em JSON.
 
@@ -821,6 +825,148 @@
             >
                 <!-- Opções preenchidas dinamicamente pelo app.js -->
             </div>
+            <button
+                type="button"
+                class="btn btn-secondary btn-close-modal"
+                data-i18n="modal.close"
+            >
+                FECHAR
+            </button>
+        </div>
+    </div>
+
+    <!--
+        ============================================================
+        MODAL DE EXPORTAÇÃO DE PACOTE COLABORATIVO (COLLAB_PACK)
+
+        Terapeuta/Escola selecionam pastas e cards e geram um JSON
+        auto-contido para a família importar sem perder a prancha.
+        ============================================================
+    -->
+    <div
+        id="collab-export-modal"
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="collab-export-title"
+    >
+        <h2 id="collab-export-title" data-i18n="collab.title">Exportar Pacote (Terapeuta / Escola)</h2>
+
+        <fieldset class="collab-role-fieldset">
+            <legend data-i18n="collab.roleLegend">Quem está enviando?</legend>
+            <label class="collab-role-option">
+                <input type="radio" name="collab-role" value="therapist" checked>
+                <span data-i18n="collab.roleTherapist">🩺 Terapeuta / Clínica</span>
+            </label>
+            <label class="collab-role-option">
+                <input type="radio" name="collab-role" value="school">
+                <span data-i18n="collab.roleSchool">🏫 Escola / Professor</span>
+            </label>
+        </fieldset>
+
+        <div class="form-group">
+            <label for="collab-author" id="collab-author-label" data-i18n="collab.authorTherapist">Nome do Terapeuta</label>
+            <input type="text" id="collab-author" maxlength="120">
+        </div>
+
+        <div class="form-group">
+            <label for="collab-institution" id="collab-institution-label" data-i18n="collab.institutionTherapist">Especialidade</label>
+            <input type="text" id="collab-institution" maxlength="160">
+        </div>
+
+        <div class="form-group">
+            <label for="collab-notes" id="collab-notes-label" data-i18n="collab.notesTherapist">Orientações Clínicas</label>
+            <textarea id="collab-notes" rows="3" maxlength="2000"></textarea>
+        </div>
+
+        <div class="form-group">
+            <span class="collab-tree-title" data-i18n="collab.selectItems">Selecione as pastas e cards do pacote:</span>
+            <div class="collab-tree-actions">
+                <button type="button" class="btn btn-secondary" id="btn-collab-select-all" data-i18n="collab.selectAll">Selecionar Todos</button>
+                <button type="button" class="btn btn-secondary" id="btn-collab-clear-selection" data-i18n="collab.clearSelection">Limpar Seleção</button>
+            </div>
+            <p id="collab-selection-count" class="collab-selection-count" role="status" aria-live="polite"></p>
+            <div id="collab-tree" class="collab-tree"></div>
+        </div>
+
+        <button
+            type="button"
+            class="btn btn-primary"
+            id="btn-collab-export-confirm"
+            data-i18n="collab.exportButton"
+        >
+            Gerar Pacote (.json)
+        </button>
+
+        <button
+            type="button"
+            class="btn btn-secondary btn-close-modal"
+            data-i18n="modal.cancel"
+        >
+            CANCELAR
+        </button>
+    </div>
+
+    <!--
+        ============================================================
+        MODAL DE RECEBIMENTO DE PACOTE COLABORATIVO
+
+        Mostra remetente, orientações e contagens antes de a família
+        confirmar a importação não-destrutiva (merge).
+        ============================================================
+    -->
+    <div
+        id="collab-receive-modal"
+        class="modal modal-centered"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="collab-receive-title"
+    >
+        <div class="picker-sheet">
+            <h2 id="collab-receive-title" data-i18n="collab.receiveTitle">Pacote Recebido</h2>
+
+            <p><span id="collab-receive-badge" class="collab-receive-badge"></span></p>
+            <p id="collab-receive-from"></p>
+            <p id="collab-receive-notes" class="collab-receive-notes"></p>
+            <p id="collab-receive-counts"></p>
+            <p class="collab-receive-keep" data-i18n="collab.receiveKeep">Seus cards atuais serão mantidos; este pacote será adicionado à sua prancha.</p>
+
+            <button
+                type="button"
+                class="btn btn-primary"
+                id="btn-collab-receive-confirm"
+                data-i18n="collab.receiveConfirm"
+            >
+                Adicionar à minha prancha
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-secondary"
+                id="btn-collab-receive-cancel"
+                data-i18n="modal.cancel"
+            >
+                CANCELAR
+            </button>
+        </div>
+    </div>
+
+    <!--
+        ============================================================
+        MODAL DE ORIENTAÇÕES DO PACOTE (visualização na pasta)
+        ============================================================
+    -->
+    <div
+        id="collab-notes-modal"
+        class="modal modal-centered"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="collab-notes-title"
+    >
+        <div class="picker-sheet">
+            <h2 id="collab-notes-title" data-i18n="collab.notesTitle">Orientações</h2>
+            <p id="collab-notes-from"></p>
+            <p id="collab-notes-text"></p>
             <button
                 type="button"
                 class="btn btn-secondary btn-close-modal"

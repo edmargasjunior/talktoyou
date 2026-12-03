@@ -29,7 +29,7 @@ personalizados do usuário.
 */
 
 /** @description Versão semver do runtime do PWA TalkToYou (APP_RUNTIME_VERSION). @type {string} */
-const APP_VERSION = "1.2.1";
+const APP_VERSION = "1.3.0";
 /** @description Versão legada do cache (referência); o SW usa APP_VERSION no nome do cache. @type {string} */
 const CACHE_VERSION = "1";
 /** @description Versão dos cards oficiais de pré-carga (seed). @type {string} */

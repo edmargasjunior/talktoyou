@@ -447,6 +447,15 @@ function bindInterfaceEvents() {
 
     bindClick("btn-export-backup", exportarPrancha);
     bindClick("btn-export-pdf", exportToPDF);
+    bindClick("btn-export-collab", openCollabExportModal);
+    bindClick("btn-collab-select-all", selectAllCollabExportItems);
+    bindClick("btn-collab-clear-selection", clearCollabExportSelection);
+    bindClick("btn-collab-export-confirm", exportCollabPack);
+    bindClick("btn-collab-receive-confirm", () => resolveCollabReceiveModal(true));
+    bindClick("btn-collab-receive-cancel", () => resolveCollabReceiveModal(false));
+    document.querySelectorAll('input[name="collab-role"]').forEach((radio) => {
+        radio.addEventListener("change", updateCollabRoleLabels);
+    });
 
     const importBackupInput = document.getElementById("input-import-backup");
     if (importBackupInput) {
@@ -959,6 +968,7 @@ async function loadBoard(parentId = 0) {
     backBtn.style.pointerEvents = parentId === 0 ? "none" : "auto";
 
     await updatePathText(parentId);
+    await updateCollabNotesButton(parentId);
 
     const items = await db.items.where("parentId").equals(parentId).toArray();
 
@@ -1100,6 +1110,19 @@ function createCardElement(item, interaction = {}) {
 
     card.appendChild(image);
     card.appendChild(label);
+
+    // Selo de origem: pasta raiz de um COLLAB_PACK recebido (aditivo, sem
+    // alterar rótulo, aria-label nem comportamento de clique do card).
+    if (item.type === "folder") {
+        const collabPack = findCollabPackByRootItemId(item.id);
+        if (collabPack) {
+            const badge = document.createElement("div");
+            badge.className = `collab-badge${collabPack.originRole === "school" ? " is-school" : ""}`;
+            badge.textContent = `${collabPack.originRole === "school" ? "🏫" : "🩺"} ${collabPack.authorName || ""}`.trim();
+            badge.setAttribute("aria-hidden", "true");
+            card.appendChild(badge);
+        }
+    }
 
     return card;
 }
@@ -2577,6 +2600,13 @@ async function importarPrancha(event) {
                 return;
             }
 
+            // Bifurcação COLLAB_PACK: merge não-destrutivo, sem tocar na rotina
+            // tradicional de substituição completa abaixo (v1.2.1 preservada).
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed.packageType === "COLLAB_PACK") {
+                await importCollabPack(parsed);
+                return;
+            }
+
             const validation = validateBackupStructure(parsed);
 
             if (!validation.ok || !validation.items) {
@@ -2635,6 +2665,746 @@ async function importarPrancha(event) {
 }
 
 /* ----------------------------------------------------------------------
+   10.1 PACOTES COLABORATIVOS (COLLAB_PACK v3) — Terapeuta / Escola
+
+   Camada aditiva sobre o backup v3: exportação seletiva e importação
+   não-destrutiva (merge com remapeamento de IDs). Nenhuma função da
+   rotina de Backup Completo é alterada; o desvio acontece apenas na
+   bifurcação inicial de importarPrancha.
+---------------------------------------------------------------------- */
+
+/** @description Valor de packageType que identifica um pacote colaborativo. @type {string} */
+const COLLAB_PACK_TYPE = "COLLAB_PACK";
+
+/** @description Chave localStorage com metadados dos pacotes recebidos. @type {string} */
+const COLLAB_PACKS_STORAGE_KEY = "talktoyou_collab_packs";
+
+/** @description Modelo em memória da árvore de exportação (pastas/cards). @type {object|null} */
+let collabExportModel = null;
+
+/** @description IDs marcados na árvore de exportação. @type {Set<number>} */
+let collabExportSelected = new Set();
+
+/** @description IDs de pastas recolhidas na árvore de exportação. @type {Set<number>} */
+let collabCollapsedIds = new Set();
+
+/** @description Resolver pendente do modal de recebimento (confirma/cancela). @type {function|null} */
+let collabReceiveResolver = null;
+
+/**
+ * @description Lê metadados dos pacotes colaborativos recebidos neste aparelho.
+ * @returns {Array<object>} Lista de pacotes (vazia em qualquer falha de leitura).
+ */
+function getStoredCollabPacks() {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(COLLAB_PACKS_STORAGE_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (_error) {
+        return [];
+    }
+}
+
+/**
+ * @description Persiste metadados dos pacotes colaborativos recebidos.
+ * @param {Array<object>} packs - Lista completa de pacotes.
+ * @returns {void}
+ */
+function saveStoredCollabPacks(packs) {
+    try {
+        localStorage.setItem(COLLAB_PACKS_STORAGE_KEY, JSON.stringify(packs));
+    } catch (_error) {
+        // Cota cheia não deve quebrar a importação já concluída.
+    }
+}
+
+/**
+ * @description Pacote cuja pasta raiz é o item informado (selo de origem).
+ * @param {number|string} itemId - ID do item na prancha atual.
+ * @returns {object|null}
+ */
+function findCollabPackByRootItemId(itemId) {
+    return getStoredCollabPacks().find((pack) =>
+        Array.isArray(pack.rootItemIds) &&
+        pack.rootItemIds.some((id) => Number(id) === Number(itemId))
+    ) || null;
+}
+
+/**
+ * @description Conjunto de IDs pertencentes a um pacote (raízes + descendentes).
+ * @param {object} pack - Metadados do pacote (rootItemIds atuais).
+ * @param {Array<object>} allItems - Todos os itens do banco.
+ * @returns {Set<number>}
+ */
+function collectCollabPackItemIds(pack, allItems) {
+    const childrenByParent = new Map();
+    (allItems || []).forEach((item) => {
+        const parentId = item.parentId == null ? 0 : Number(item.parentId);
+        if (!childrenByParent.has(parentId)) {
+            childrenByParent.set(parentId, []);
+        }
+        childrenByParent.get(parentId).push(Number(item.id));
+    });
+
+    const result = new Set();
+    const queue = (pack.rootItemIds || []).map((id) => Number(id));
+    while (queue.length > 0) {
+        const current = queue.shift();
+        if (result.has(current)) {
+            continue;
+        }
+        result.add(current);
+        (childrenByParent.get(current) || []).forEach((childId) => queue.push(childId));
+    }
+    return result;
+}
+
+/**
+ * @description Localiza o pacote ao qual um item qualquer pertence.
+ * @param {number|string} itemId - ID do item.
+ * @returns {Promise<object|null>}
+ */
+async function findCollabPackForItemId(itemId) {
+    const packs = getStoredCollabPacks();
+    if (packs.length === 0) {
+        return null;
+    }
+    const allItems = await db.items.toArray();
+    for (const pack of packs) {
+        if (collectCollabPackItemIds(pack, allItems).has(Number(itemId))) {
+            return pack;
+        }
+    }
+    return null;
+}
+
+/**
+ * @description Monta modelo hierárquico (nós + filhos) para a árvore de exportação.
+ * @param {Array<object>} items - Itens do banco.
+ * @returns {{ nodes: Map<number, object>, rootIds: Array<number> }}
+ */
+function buildCollabTreeModel(items) {
+    const nodes = new Map();
+    (items || []).forEach((item) => {
+        nodes.set(Number(item.id), { item, childIds: [] });
+    });
+
+    const rootIds = [];
+    (items || []).forEach((item) => {
+        const parentId = item.parentId == null ? 0 : Number(item.parentId);
+        if (parentId !== 0 && nodes.has(parentId)) {
+            nodes.get(parentId).childIds.push(Number(item.id));
+        } else {
+            rootIds.push(Number(item.id));
+        }
+    });
+
+    return { nodes, rootIds };
+}
+
+/**
+ * @description IDs de um nó e de todos os seus descendentes (inclui o próprio).
+ * @param {object} model - Modelo de buildCollabTreeModel.
+ * @param {number} id - Nó inicial.
+ * @returns {Array<number>}
+ */
+function collectCollabDescendantIds(model, id) {
+    const result = [];
+    const stack = [Number(id)];
+    while (stack.length > 0) {
+        const current = stack.pop();
+        result.push(current);
+        const node = model.nodes.get(current);
+        if (node) {
+            node.childIds.forEach((childId) => stack.push(childId));
+        }
+    }
+    return result;
+}
+
+/**
+ * @description Marca/desmarca um nó e toda a sua subárvore (tri-state, parte 1).
+ * @param {object} model - Modelo da árvore.
+ * @param {Set<number>} selected - Conjunto de IDs marcados (mutado).
+ * @param {number} id - Nó clicado.
+ * @param {boolean} checked - Novo estado.
+ * @returns {void}
+ */
+function applyCollabSelection(model, selected, id, checked) {
+    collectCollabDescendantIds(model, id).forEach((descendantId) => {
+        if (checked) {
+            selected.add(descendantId);
+        } else {
+            selected.delete(descendantId);
+        }
+    });
+}
+
+/**
+ * @description Estado tri-state do checkbox de uma pasta (tri-state, parte 2).
+ * @param {object} model - Modelo da árvore.
+ * @param {Set<number>} selected - IDs marcados.
+ * @param {number} folderId - Pasta avaliada.
+ * @returns {"checked"|"unchecked"|"indeterminate"}
+ */
+function getCollabFolderCheckState(model, selected, folderId) {
+    const descendants = collectCollabDescendantIds(model, folderId).slice(1);
+    if (descendants.length === 0) {
+        return selected.has(Number(folderId)) ? "checked" : "unchecked";
+    }
+    const selectedCount = descendants.filter((id) => selected.has(id)).length;
+    if (selectedCount === 0) {
+        return selected.has(Number(folderId)) ? "checked" : "unchecked";
+    }
+    if (selectedCount === descendants.length) {
+        return "checked";
+    }
+    return "indeterminate";
+}
+
+/**
+ * @description Itens efetivamente exportados: marcados + pastas indeterminadas
+ * como contêineres dos filhos marcados, em ordem pai-antes-dos-filhos.
+ * @param {object} model - Modelo da árvore.
+ * @param {Set<number>} selected - IDs marcados.
+ * @returns {Array<object>} Itens do banco a serializar.
+ */
+function collectCollabExportItems(model, selected) {
+    const result = [];
+    const visit = (id) => {
+        const node = model.nodes.get(Number(id));
+        if (!node) {
+            return;
+        }
+        const state = node.item.type === "folder"
+            ? getCollabFolderCheckState(model, selected, id)
+            : (selected.has(Number(id)) ? "checked" : "unchecked");
+        if (selected.has(Number(id)) || state === "indeterminate") {
+            result.push(node.item);
+        }
+        node.childIds.forEach(visit);
+    };
+    model.rootIds.forEach(visit);
+    return result;
+}
+
+/**
+ * @description Slug seguro para nome de arquivo (sem acentos nem espaços).
+ * @param {string} text - Texto livre (autor/instituição).
+ * @returns {string}
+ */
+function sanitizeCollabFileSlug(text) {
+    const slug = String(text || "")
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+    return slug || "pacote";
+}
+
+/**
+ * @description Envelope COLLAB_PACK v3 a partir de itens já preparados (mídia base64).
+ * @param {object} meta - originRole, authorName, institutionOrSpecialty, clinicalOrPedagogicalNotes.
+ * @param {Array<object>} preparedItems - Saída de prepararItensParaBackup.
+ * @returns {object} Pacote serializável.
+ */
+function buildCollabPackEnvelope(meta, preparedItems) {
+    return {
+        app: "TalkToYou",
+        version: BACKUP_FORMAT_VERSION,
+        packageType: COLLAB_PACK_TYPE,
+        originRole: meta.originRole === "school" ? "school" : "therapist",
+        authorName: String(meta.authorName || "").trim(),
+        institutionOrSpecialty: String(meta.institutionOrSpecialty || "").trim(),
+        clinicalOrPedagogicalNotes: String(meta.clinicalOrPedagogicalNotes || "").trim(),
+        exportedAt: new Date().toISOString(),
+        language: window.TalkToYouI18n ? TalkToYouI18n.getCurrentLanguage() : "pt-BR",
+        appVersion: APP_RUNTIME_VERSION,
+        items: preparedItems
+    };
+}
+
+/**
+ * @description Validação rigorosa e dedicada do COLLAB_PACK (não altera a do Backup Completo).
+ * Rejeita tipos inválidos, IDs duplicados, pai que não é pasta e ciclos de hierarquia.
+ * Pai fora do pacote é aceito e vira raiz na importação (seleção parcial de subárvore).
+ * @param {*} parsed - JSON já parseado.
+ * @returns {{ ok: boolean, error?: string, items?: Array<object> }}
+ */
+function validateCollabPackStructure(parsed) {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return { ok: false, error: "envelope" };
+    }
+    if (parsed.app !== "TalkToYou" || parsed.version !== BACKUP_FORMAT_VERSION || parsed.packageType !== COLLAB_PACK_TYPE) {
+        return { ok: false, error: "envelope" };
+    }
+    if (parsed.originRole !== "therapist" && parsed.originRole !== "school") {
+        return { ok: false, error: "originRole" };
+    }
+    if (typeof parsed.authorName !== "string" || !parsed.authorName.trim() || parsed.authorName.length > 200) {
+        return { ok: false, error: "authorName" };
+    }
+    if (parsed.institutionOrSpecialty != null && (typeof parsed.institutionOrSpecialty !== "string" || parsed.institutionOrSpecialty.length > 300)) {
+        return { ok: false, error: "institutionOrSpecialty" };
+    }
+    if (parsed.clinicalOrPedagogicalNotes != null && (typeof parsed.clinicalOrPedagogicalNotes !== "string" || parsed.clinicalOrPedagogicalNotes.length > 5000)) {
+        return { ok: false, error: "clinicalOrPedagogicalNotes" };
+    }
+    if (!Array.isArray(parsed.items) || parsed.items.length === 0 || parsed.items.length > BACKUP_MAX_ITEMS) {
+        return { ok: false, error: "count" };
+    }
+
+    for (let i = 0; i < parsed.items.length; i++) {
+        const itemCheck = validateBackupItem(parsed.items[i], i);
+        if (!itemCheck.ok) {
+            return { ok: false, error: itemCheck.error || "item" };
+        }
+    }
+
+    const itemsById = new Map();
+    for (let i = 0; i < parsed.items.length; i++) {
+        const numericId = Number(parsed.items[i].id);
+        if (itemsById.has(numericId)) {
+            return { ok: false, error: `item[${i}].duplicateId` };
+        }
+        itemsById.set(numericId, parsed.items[i]);
+    }
+
+    for (let i = 0; i < parsed.items.length; i++) {
+        const parentId = parsed.items[i].parentId == null ? 0 : Number(parsed.items[i].parentId);
+        if (parentId !== 0 && itemsById.has(parentId) && itemsById.get(parentId).type !== "folder") {
+            return { ok: false, error: `item[${i}].parentId` };
+        }
+        // Detecção de ciclo: sobe a cadeia de pais dentro do pacote.
+        const visited = new Set([Number(parsed.items[i].id)]);
+        let cursor = parentId;
+        while (cursor !== 0 && itemsById.has(cursor)) {
+            if (visited.has(cursor)) {
+                return { ok: false, error: `item[${i}].cycle` };
+            }
+            visited.add(cursor);
+            const parent = itemsById.get(cursor);
+            cursor = parent.parentId == null ? 0 : Number(parent.parentId);
+        }
+    }
+
+    return { ok: true, items: parsed.items };
+}
+
+/**
+ * @description Remapeamento puro de IDs do pacote para IDs livres da prancha atual.
+ * @param {Array<object>} items - Itens normalizados do pacote.
+ * @param {number} maxId - Maior id existente no IndexedDB.
+ * @returns {{ idMap: Map<number, number>, items: Array<object>, rootNewIds: Array<number> }}
+ */
+function buildCollabIdRemap(items, maxId) {
+    const idMap = new Map();
+    let nextId = Math.max(0, Number(maxId) || 0);
+    (items || []).forEach((item) => {
+        nextId += 1;
+        idMap.set(Number(item.id), nextId);
+    });
+
+    const rootNewIds = [];
+    const remapped = (items || []).map((item) => {
+        const clone = { ...item };
+        clone.id = idMap.get(Number(item.id));
+        const parentId = item.parentId == null ? 0 : Number(item.parentId);
+        clone.parentId = parentId !== 0 && idMap.has(parentId) ? idMap.get(parentId) : 0;
+        if (clone.parentId === 0) {
+            rootNewIds.push(clone.id);
+        }
+        return clone;
+    });
+
+    return { idMap, items: remapped, rootNewIds };
+}
+
+/**
+ * @description Filtro puro de escopo do Aprender (ids permitidos ou null = prancha toda).
+ * @param {Array<object>} items - Cards candidatos.
+ * @param {Set<number>|null} scopeIds - IDs do pacote ou null.
+ * @returns {Array<object>}
+ */
+function filterItemsByCollabScope(items, scopeIds) {
+    if (!scopeIds) {
+        return items;
+    }
+    return (items || []).filter((item) => scopeIds.has(Number(item.id)));
+}
+
+/**
+ * @description Atualiza rótulos do formulário conforme o perfil emissor escolhido.
+ * @returns {void}
+ */
+function updateCollabRoleLabels() {
+    const role = document.querySelector('input[name="collab-role"]:checked');
+    const isSchool = role && role.value === "school";
+    const setLabel = (id, key) => {
+        const element = document.getElementById(id);
+        if (element) {
+            element.textContent = getText(key);
+        }
+    };
+    setLabel("collab-author-label", isSchool ? "collab.authorSchool" : "collab.authorTherapist");
+    setLabel("collab-institution-label", isSchool ? "collab.institutionSchool" : "collab.institutionTherapist");
+    setLabel("collab-notes-label", isSchool ? "collab.notesSchool" : "collab.notesTherapist");
+}
+
+/**
+ * @description Atualiza o contador "X pastas e Y cards selecionados".
+ * @returns {void}
+ */
+function updateCollabSelectionCount() {
+    const counter = document.getElementById("collab-selection-count");
+    if (!counter || !collabExportModel) {
+        return;
+    }
+    const exportItems = collectCollabExportItems(collabExportModel, collabExportSelected);
+    const folders = exportItems.filter((item) => item.type === "folder").length;
+    counter.textContent = getText("collab.selectionCount")
+        .replace("{folders}", String(folders))
+        .replace("{cards}", String(exportItems.length - folders));
+}
+
+/**
+ * @description Renderiza a árvore hierárquica de checkboxes do modal de exportação.
+ * @returns {void}
+ */
+function renderCollabExportTree() {
+    const container = document.getElementById("collab-tree");
+    if (!container || !collabExportModel) {
+        return;
+    }
+    container.innerHTML = "";
+
+    const buildList = (ids) => {
+        const list = document.createElement("ul");
+        ids.forEach((id) => {
+            const node = collabExportModel.nodes.get(Number(id));
+            if (!node) {
+                return;
+            }
+            const row = document.createElement("li");
+            const line = document.createElement("div");
+            line.className = "collab-tree-row";
+
+            const hasChildren = node.childIds.length > 0;
+            const toggle = document.createElement("button");
+            toggle.type = "button";
+            toggle.className = `collab-tree-toggle${hasChildren ? "" : " is-empty"}`;
+            toggle.textContent = collabCollapsedIds.has(Number(id)) ? "▸" : "▾";
+            toggle.setAttribute("aria-label", getDisplayLabel(node.item));
+            toggle.addEventListener("click", () => {
+                if (collabCollapsedIds.has(Number(id))) {
+                    collabCollapsedIds.delete(Number(id));
+                } else {
+                    collabCollapsedIds.add(Number(id));
+                }
+                renderCollabExportTree();
+            });
+
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.checked = collabExportSelected.has(Number(id));
+            if (node.item.type === "folder") {
+                checkbox.indeterminate = getCollabFolderCheckState(collabExportModel, collabExportSelected, id) === "indeterminate";
+                if (checkbox.indeterminate) {
+                    checkbox.checked = false;
+                }
+            }
+            checkbox.setAttribute("aria-label", getDisplayLabel(node.item));
+            checkbox.addEventListener("change", () => {
+                applyCollabSelection(collabExportModel, collabExportSelected, id, checkbox.checked);
+                renderCollabExportTree();
+            });
+
+            const text = document.createElement("span");
+            text.textContent = `${node.item.type === "folder" ? "📁 " : ""}${getDisplayLabel(node.item)}`;
+
+            line.appendChild(toggle);
+            line.appendChild(checkbox);
+            line.appendChild(text);
+            row.appendChild(line);
+
+            if (hasChildren && !collabCollapsedIds.has(Number(id))) {
+                row.appendChild(buildList(node.childIds));
+            }
+            list.appendChild(row);
+        });
+        return list;
+    };
+
+    container.appendChild(buildList(collabExportModel.rootIds));
+    updateCollabSelectionCount();
+}
+
+/**
+ * @description Marca todos os itens na árvore de exportação.
+ * @returns {void}
+ */
+function selectAllCollabExportItems() {
+    if (!collabExportModel) {
+        return;
+    }
+    collabExportModel.nodes.forEach((_node, id) => collabExportSelected.add(id));
+    renderCollabExportTree();
+}
+
+/**
+ * @description Limpa a seleção da árvore de exportação.
+ * @returns {void}
+ */
+function clearCollabExportSelection() {
+    collabExportSelected = new Set();
+    renderCollabExportTree();
+}
+
+/**
+ * @description Abre o modal de exportação seletiva com a árvore atual do banco.
+ * @returns {Promise<void>}
+ */
+async function openCollabExportModal() {
+    lastFocusedElement = document.activeElement;
+    closeModals();
+
+    const menu = document.getElementById("side-menu");
+    if (menu && menu.classList.contains("open")) {
+        toggleMenu();
+    }
+
+    const items = await db.items.toArray();
+    collabExportModel = buildCollabTreeModel(items);
+    collabExportSelected = new Set();
+    collabCollapsedIds = new Set();
+    updateCollabRoleLabels();
+    renderCollabExportTree();
+    showModal("collab-export-modal", "collab-author");
+}
+
+/**
+ * @description Gera e baixa o arquivo COLLAB_PACK (.json) com a seleção atual.
+ * Mídia customizada (imagem data: e audioBlob em base64) vai embutida no pacote.
+ * @returns {Promise<void>}
+ */
+async function exportCollabPack() {
+    try {
+        const roleElement = document.querySelector('input[name="collab-role"]:checked');
+        const originRole = roleElement && roleElement.value === "school" ? "school" : "therapist";
+        const authorName = (document.getElementById("collab-author")?.value || "").trim();
+        const institutionOrSpecialty = (document.getElementById("collab-institution")?.value || "").trim();
+        const notes = (document.getElementById("collab-notes")?.value || "").trim();
+
+        if (!authorName) {
+            alert(getText("collab.authorRequired"));
+            return;
+        }
+
+        const selectedItems = collabExportModel
+            ? collectCollabExportItems(collabExportModel, collabExportSelected)
+            : [];
+        if (selectedItems.length === 0) {
+            alert(getText("collab.selectionRequired"));
+            return;
+        }
+
+        const preparedItems = await prepararItensParaBackup(selectedItems);
+        const payload = buildCollabPackEnvelope({
+            originRole,
+            authorName,
+            institutionOrSpecialty,
+            clinicalOrPedagogicalNotes: notes
+        }, preparedItems);
+
+        const json = JSON.stringify(payload, null, 2);
+        const blob = new Blob([json], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        const date = new Date().toISOString().slice(0, 10);
+        const prefix = originRole === "school" ? "talktoyou-escola" : "talktoyou-pacote";
+        anchor.href = url;
+        anchor.download = `${prefix}-${sanitizeCollabFileSlug(authorName)}-${date}.json`;
+        anchor.click();
+        URL.revokeObjectURL(url);
+
+        closeModals();
+    } catch (error) {
+        console.error("Erro ao exportar pacote colaborativo:", error);
+        alert(getText("messages.backupExportError"));
+    }
+}
+
+/**
+ * @description Resolve (confirma/cancela) o modal de recebimento pendente.
+ * @param {boolean} confirmed - Escolha da família.
+ * @returns {void}
+ */
+function resolveCollabReceiveModal(confirmed) {
+    closeModals();
+    if (typeof collabReceiveResolver === "function") {
+        const resolve = collabReceiveResolver;
+        collabReceiveResolver = null;
+        resolve(confirmed);
+    }
+}
+
+/**
+ * @description Exibe o resumo do pacote recebido e aguarda a confirmação da família.
+ * @param {object} parsed - Pacote COLLAB_PACK validado.
+ * @param {{ folders: number, cards: number, audios: number }} counts - Contagens.
+ * @returns {Promise<boolean>}
+ */
+function showCollabReceiveModal(parsed, counts) {
+    if (typeof collabReceiveResolver === "function") {
+        collabReceiveResolver(false);
+    }
+
+    const isSchool = parsed.originRole === "school";
+    const badge = document.getElementById("collab-receive-badge");
+    if (badge) {
+        badge.textContent = getText(isSchool ? "collab.badgeSchool" : "collab.badgeTherapist");
+        badge.className = `collab-receive-badge${isSchool ? " is-school" : ""}`;
+    }
+    const from = document.getElementById("collab-receive-from");
+    if (from) {
+        from.textContent = getText("collab.receiveFrom")
+            .replace("{author}", String(parsed.authorName || ""))
+            .replace("{institution}", String(parsed.institutionOrSpecialty || ""));
+    }
+    const notesElement = document.getElementById("collab-receive-notes");
+    if (notesElement) {
+        notesElement.textContent = String(parsed.clinicalOrPedagogicalNotes || "").trim()
+            || getText("collab.noNotes");
+    }
+    const countsElement = document.getElementById("collab-receive-counts");
+    if (countsElement) {
+        countsElement.textContent = getText("collab.receiveCounts")
+            .replace("{folders}", String(counts.folders))
+            .replace("{cards}", String(counts.cards))
+            .replace("{audios}", String(counts.audios));
+    }
+
+    showModal("collab-receive-modal", "btn-collab-receive-confirm");
+
+    return new Promise((resolve) => {
+        collabReceiveResolver = resolve;
+    });
+}
+
+/**
+ * @description Importação não-destrutiva (merge) de um COLLAB_PACK:
+ * valida, confirma com a família, remapeia IDs e insere via bulkAdd sem clear().
+ * Itens atuais da prancha são preservados integralmente.
+ * @param {object} parsed - JSON COLLAB_PACK já parseado.
+ * @returns {Promise<void>}
+ */
+async function importCollabPack(parsed) {
+    const validation = validateCollabPackStructure(parsed);
+    if (!validation.ok) {
+        alert(getText("collab.importInvalid"));
+        return;
+    }
+
+    const normalized = normalizeBackupItems(validation.items);
+    const counts = {
+        folders: normalized.items.filter((item) => item.type === "folder").length,
+        cards: normalized.items.filter((item) => item.type !== "folder").length,
+        audios: normalized.items.filter((item) => item.audioBlobBase64).length
+    };
+
+    const confirmed = await showCollabReceiveModal(parsed, counts);
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        const existingItems = await db.items.toArray();
+        const maxId = existingItems.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
+        const remapped = buildCollabIdRemap(normalized.items, maxId);
+        const restoredItems = restaurarItensDoBackup(remapped.items);
+
+        await db.transaction("rw", db.items, async () => {
+            await db.items.bulkAdd(restoredItems);
+        });
+
+        const packs = getStoredCollabPacks();
+        packs.push({
+            id: `collab-${Date.now()}`,
+            packageType: COLLAB_PACK_TYPE,
+            originRole: parsed.originRole,
+            authorName: String(parsed.authorName || "").trim(),
+            institutionOrSpecialty: String(parsed.institutionOrSpecialty || "").trim(),
+            clinicalOrPedagogicalNotes: String(parsed.clinicalOrPedagogicalNotes || ""),
+            exportedAt: typeof parsed.exportedAt === "string" ? parsed.exportedAt : null,
+            importedAt: new Date().toISOString(),
+            rootItemIds: remapped.rootNewIds,
+            itemCount: restoredItems.length
+        });
+        saveStoredCollabPacks(packs);
+
+        alert(getText("collab.importSuccess").replace("{count}", String(restoredItems.length)));
+        await loadBoard(0);
+    } catch (error) {
+        console.error("Erro ao importar pacote colaborativo:", error);
+        if (window.TalkToYouTelemetry && typeof TalkToYouTelemetry.captureError === "function") {
+            TalkToYouTelemetry.captureError("Dexie", error, { event: "COLLAB_IMPORT_FAILED" });
+        }
+        alert(getText("collab.importInvalid"));
+    }
+}
+
+/**
+ * @description Botão "Orientações do pacote" no cabeçalho da pasta atual, quando
+ * a pasta pertence a um pacote colaborativo recebido.
+ * @param {number} parentId - Pasta exibida (0 = raiz, sem botão).
+ * @returns {Promise<void>}
+ */
+async function updateCollabNotesButton(parentId) {
+    const existing = document.getElementById("collab-notes-btn");
+    if (existing) {
+        existing.remove();
+    }
+    if (!parentId) {
+        return;
+    }
+
+    const pack = await findCollabPackForItemId(parentId);
+    if (!pack) {
+        return;
+    }
+
+    const pathText = document.getElementById("path-text");
+    if (!pathText || !pathText.parentNode) {
+        return;
+    }
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.id = "collab-notes-btn";
+    button.className = "collab-notes-btn";
+    button.textContent = getText("collab.viewNotes");
+    button.addEventListener("click", () => openCollabNotesModal(pack));
+    pathText.parentNode.insertBefore(button, pathText.nextSibling);
+}
+
+/**
+ * @description Abre o modal com remetente e orientações do pacote recebido.
+ * @param {object} pack - Metadados do pacote.
+ * @returns {void}
+ */
+function openCollabNotesModal(pack) {
+    const from = document.getElementById("collab-notes-from");
+    if (from) {
+        from.textContent = `${pack.originRole === "school" ? "🏫" : "🩺"} ${pack.authorName || ""} · ${pack.institutionOrSpecialty || ""}`;
+    }
+    const text = document.getElementById("collab-notes-text");
+    if (text) {
+        text.textContent = String(pack.clinicalOrPedagogicalNotes || "").trim() || getText("collab.noNotes");
+    }
+    showModal("collab-notes-modal");
+}
+
+/* ----------------------------------------------------------------------
    11. LIMPEZA DE DADOS LOCAIS
 ---------------------------------------------------------------------- */
 
@@ -2664,7 +3434,9 @@ async function restoreFactoryDefaults() {
             "talktoyou_app_version",
             "talktoyou_db_schema_version",
             "talktoyou_system_logs",
-            "talktoyou_telemetry_metrics"
+            "talktoyou_telemetry_metrics",
+            "talktoyou_collab_packs",
+            "talktoyou_learning_scope"
         ];
 
         preferenceKeys.forEach((key) => {
@@ -3478,9 +4250,12 @@ async function fetchFolderForLearning(folderId) {
 async function fetchChildCardsForLearning(folderId) {
     const items = await db.items.where("parentId").equals(folderId).toArray();
 
-    return items.filter((item) =>
+    const eligible = items.filter((item) =>
         item && item.type === "card" && item.isEmergency !== true
     );
+
+    // Filtro opcional de escopo COLLAB_PACK (null = prancha toda, padrão v1.2.1).
+    return filterItemsByCollabScope(eligible, await getLearningScopeItemIds());
 }
 
 /**
@@ -3495,7 +4270,9 @@ async function fetchDistractorCardsForLearning(folderId, excludeIds, limit = 3) 
     const excludeSet = new Set(excludeIds.map((id) => String(id)));
     const allCards = await db.items.where("type").equals("card").toArray();
 
-    const pool = allCards.filter((card) =>
+    // Filtro opcional de escopo COLLAB_PACK (null = prancha toda, padrão v1.2.1).
+    const scopeIds = await getLearningScopeItemIds();
+    const pool = filterItemsByCollabScope(allCards, scopeIds).filter((card) =>
         card.isEmergency !== true &&
         String(card.parentId) !== String(folderId) &&
         !excludeSet.has(String(card.id))
@@ -3527,6 +4304,35 @@ async function playLearningSequence(items) {
         const phrase = items.map((item) => getDisplayLabel(item)).join(" ").trim();
         await new Promise((resolve) => speakText(phrase, resolve));
     }
+}
+
+/** @description Chave localStorage do escopo opcional do Aprender (pacote). @type {string} */
+const LEARNING_SCOPE_STORAGE_KEY = "talktoyou_learning_scope";
+
+/**
+ * @description Pacote selecionado como escopo do Aprender (null = prancha toda).
+ * @returns {object|null}
+ */
+function getSelectedLearningScopePack() {
+    const select = document.getElementById("learning-scope-select");
+    const rawValue = select ? select.value : localStorage.getItem(LEARNING_SCOPE_STORAGE_KEY);
+    if (!rawValue) {
+        return null;
+    }
+    return getStoredCollabPacks().find((pack) => pack.id === rawValue) || null;
+}
+
+/**
+ * @description IDs permitidos pelo escopo do Aprender (null = sem restrição).
+ * @returns {Promise<Set<number>|null>}
+ */
+async function getLearningScopeItemIds() {
+    const pack = getSelectedLearningScopePack();
+    if (!pack) {
+        return null;
+    }
+    const allItems = await db.items.toArray();
+    return collectCollabPackItemIds(pack, allItems);
 }
 
 /**
@@ -3640,7 +4446,13 @@ async function renderLearningFolderSelector() {
 
     const folders = await db.items.where("type").equals("folder").toArray();
 
-    folders.forEach((folder) => {
+    // Escopo opcional: com pacote selecionado, só pastas daquele pacote são listadas.
+    const scopeIds = await getLearningScopeItemIds();
+    const visibleFolders = scopeIds
+        ? folders.filter((folder) => scopeIds.has(Number(folder.id)))
+        : folders;
+
+    visibleFolders.forEach((folder) => {
         const option = document.createElement("option");
         option.value = String(folder.id);
         option.textContent = getDisplayLabel(folder);
@@ -3659,6 +4471,40 @@ async function renderLearningFolderSelector() {
 
     bar.appendChild(label);
     bar.appendChild(select);
+
+    // Seletor de escopo (aditivo): só aparece quando há pacotes recebidos;
+    // sem pacotes ou em "Toda a prancha", o Aprender se comporta como na v1.2.1.
+    const collabPacks = getStoredCollabPacks();
+    if (collabPacks.length > 0) {
+        const scopeLabel = document.createElement("label");
+        scopeLabel.setAttribute("for", "learning-scope-select");
+        scopeLabel.textContent = getText("learning.scopeLabel");
+
+        const scopeSelect = document.createElement("select");
+        scopeSelect.id = "learning-scope-select";
+        scopeSelect.className = "learning-folder-select";
+
+        const allOption = document.createElement("option");
+        allOption.value = "";
+        allOption.textContent = getText("learning.scopeAll");
+        scopeSelect.appendChild(allOption);
+
+        collabPacks.forEach((pack) => {
+            const option = document.createElement("option");
+            option.value = pack.id;
+            option.textContent = `${getText("learning.scopePackPrefix")} ${pack.authorName || ""} (${pack.institutionOrSpecialty || ""})`;
+            scopeSelect.appendChild(option);
+        });
+
+        scopeSelect.value = localStorage.getItem(LEARNING_SCOPE_STORAGE_KEY) || "";
+        scopeSelect.addEventListener("change", async () => {
+            localStorage.setItem(LEARNING_SCOPE_STORAGE_KEY, scopeSelect.value);
+            await renderLearningFolderSelector();
+        });
+
+        bar.appendChild(scopeLabel);
+        bar.appendChild(scopeSelect);
+    }
 }
 
 /**
