@@ -3769,7 +3769,7 @@ function renderWorkspaceProfileUI() {
 }
 
 /**
- * @description Abre o modal de criação já configurado como Pasta (paciente/aluno).
+ * @description Abre o modal de criação já configurado como Pasta (pasta individual/aluno).
  * @returns {Promise<void>}
  */
 async function openNewContextItemModal() {

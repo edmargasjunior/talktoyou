@@ -184,13 +184,16 @@
                 <a href="#voice">10. How to choose the board voice</a>
                 <a href="#language">11. How to change the app language</a>
                 <a href="#size">12. How to change card size</a>
-                <a href="#backup">13. Backup and restore (secure)</a>
-                <a href="#learning">14. Learn module</a>
-                <a href="#clear">15. Clearing local app data</a>
-                <a href="#pdf">16. Print or generate PDF</a>
-                <a href="#organization">17. Therapeutic organization suggestion</a>
-                <a href="#diagnostics">18. Diagnostics Report / Error Logs</a>
-                <a href="#problems">19. Common problems</a>
+                <a href="#profiles">13. Usage profiles</a>
+                <a href="#contexts">14. Context tabs (Family)</a>
+                <a href="#preload">15. Individual folders and starter preload</a>
+                <a href="#packs">16. Collaborative packages and full backup</a>
+                <a href="#learning">17. Learn module</a>
+                <a href="#clear">18. Clearing local app data</a>
+                <a href="#pdf">19. Segmented PDF print</a>
+                <a href="#organization">20. Therapeutic organization suggestion</a>
+                <a href="#diagnostics">21. Diagnostics Report / Error Logs</a>
+                <a href="#problems">22. Common problems</a>
             </div>
 
             <!-- ===================================================== -->
@@ -533,59 +536,114 @@
             </ul>
 
             <!-- ===================================================== -->
-            <h2 id="backup">13. Backup and restore (secure)</h2>
+            <h2 id="profiles">13. Usage profiles</h2>
 
             <p>
-                TalkToYou stores everything on the device (IndexedDB). To avoid losing cards,
-                <strong>custom photos</strong> and <strong>voice recordings</strong>,
-                use JSON backup from the ☰ menu.
-            </p>
-
-            <h3>Export backup</h3>
-
-            <div class="step">
-                Open the menu ☰ and choose <strong>Export Backup</strong>.
-            </div>
-
-            <p>
-                The app creates a <code>Backup_TalkToYou_YYYY-MM-DD.json</code> file
-                in <strong>TalkToYou v3</strong> format, including:
+                In <strong>Settings</strong>, choose the <strong>usage profile for this device</strong>.
+                The profile only organizes the home screen and highlights the actions for your context —
+                <strong>no cards are deleted</strong> when you switch profiles.
             </p>
 
             <ul>
-                <li>folders and cards (names, hierarchy, alarms, sentence mode);</li>
-                <li>base64 images;</li>
-                <li>recorded audio encoded safely in the file;</li>
-                <li>app version metadata (useful for support and research).</li>
+                <li><strong>🏠 Family</strong>: home board. Context tabs appear only after external
+                    packages are received.</li>
+                <li><strong>🩺 Therapist / Clinic</strong>: the root shows only the therapy environment
+                    (individual session folders), without mixing home or school items.</li>
+                <li><strong>🏫 School / AEE Teacher</strong>: the root shows only the school environment
+                    (student folders), without mixing home or therapy items.</li>
+            </ul>
+
+            <div class="notice">
+                Switching profiles is like changing the device “view mode”.
+                Data stays on the device and can be seen again when you return to the matching profile.
+            </div>
+
+            <h2 id="contexts">14. Context tabs (Family)</h2>
+
+            <p>
+                In the <strong>Family</strong> profile, if there are no therapy or school packages yet,
+                the board stays clean like traditional use (no tab bar).
+            </p>
+
+            <p>
+                After you <strong>Receive Package</strong>, these tabs appear automatically:
+            </p>
+
+            <ul>
+                <li><strong>🏠 At Home</strong>: family folders and cards;</li>
+                <li><strong>🩺 Therapy</strong>: folders received from the therapist (when present);</li>
+                <li><strong>🏫 School</strong>: folders received from school (when present).</li>
             </ul>
 
             <p>
-                Save the file to cloud storage, e-mail or USB. No data is sent to external servers.
+                Only tabs that have items are shown. Moving between them <strong>does not delete</strong>
+                anything — it only filters what is shown at the root.
             </p>
 
-            <h3>Import backup</h3>
+            <h2 id="preload">15. Individual folders and starter preload</h2>
+
+            <p>
+                In the <strong>Therapist / Clinic</strong> and <strong>School / AEE Teacher</strong>
+                profiles, the root offers professional actions:
+            </p>
+
+            <ul>
+                <li><strong>➕ New</strong> (therapy) or <strong>➕ New Student</strong> (school): opens
+                    creation already set as a <strong>Folder</strong>, so you can add a photo, audio and name;</li>
+                <li><strong>📤 Export Package</strong>: sends a selection to the family or to the student;</li>
+                <li><strong>⚡ Generate Starter Template (Preload)</strong>: inserts themed folders
+                    (<em>I Want</em>, <em>Feelings</em>, <em>Activities &amp; Routine</em>) and essential cards
+                    after a confirmation dialog.</li>
+            </ul>
+
+            <p>
+                If preload runs at the root, the app creates the <strong>Starter Template</strong> folder
+                already linked to the active context. Inside an individual folder, the template is inserted there.
+                You can then edit, add photos/audio, or delete what you do not need.
+            </p>
+
+            <h2 id="packs">16. Collaborative packages and full backup</h2>
+
+            <p>
+                TalkToYou stores everything on the device (IndexedDB). There are
+                <strong>two different <code>.json</code> flows</strong> — do not mix them:
+            </p>
+
+            <h3>Collaborative package (recommended between Therapist/School and Family)</h3>
 
             <div class="step">
-                <strong>Step 1:</strong> export a backup of current data before importing another file.
+                <strong>Export Package:</strong> use checkboxes to select the desired folders and cards
+                (tree selection), fill in author and notes, then share the self-contained
+                <code>.json</code> file (with embedded photos and audio).
             </div>
 
             <div class="step">
-                <strong>Step 2:</strong> in the ☰ menu, choose <strong>Import Backup</strong> and select
-                only JSON files exported by TalkToYou.
+                <strong>Receive Package:</strong> in the menu, use <strong>Receive Package</strong> and
+                choose the <code>.json</code> file. New items are <strong>merged</strong> into the board —
+                the family's current board is <strong>not overwritten</strong>.
+            </div>
+
+            <h3>Full backup (save / restore everything)</h3>
+
+            <div class="step">
+                Tap <strong>Save Full Backup</strong> to create
+                <code>Backup_TalkToYou_YYYY-MM-DD.json</code> (TalkToYou v3), including folders, cards,
+                images, audio and version metadata.
             </div>
 
             <div class="step">
-                <strong>Step 3:</strong> confirm replacement when prompted.
+                <strong>Restore Full Backup</strong> replaces the <strong>entire</strong> board with the
+                file contents. Export a current backup before restoring another one.
             </div>
 
             <div class="warning">
-                Import replaces the current board. Oversized, corrupted or non-v3 files are rejected.
-                If import fails, TalkToYou attempts to <strong>automatically restore</strong>
-                the data that existed before.
+                Collaborative package = adds without deleting. Full backup = replaces everything.
+                Corrupted or non-v3 files are rejected; if restore fails, TalkToYou tries to recover
+                the previous data.
             </div>
 
             <!-- ===================================================== -->
-            <h2 id="learning">14. Learn module</h2>
+            <h2 id="learning">17. Learn module</h2>
 
             <p>
                 <strong>Learn</strong> is a guided activity to practice communication using
@@ -629,7 +687,7 @@
             </div>
 
             <!-- ===================================================== -->
-            <h2 id="clear">15. Clearing local app data</h2>
+            <h2 id="clear">18. Clearing local app data</h2>
 
             <p>
                 The app includes an option to clear local data from the device.
@@ -653,19 +711,26 @@
             </div>
 
             <!-- ===================================================== -->
-            <h2 id="pdf">16. Print or generate PDF</h2>
+            <h2 id="pdf">19. Segmented PDF print</h2>
 
             <p>
                 In the menu ☰, tap <strong>Print Board</strong>.
             </p>
 
             <p>
-                This function generates a PDF version of the board. It can be
-                printed, laminated or used as a physical communication support.
+                The PDF is generated with a <strong>page break per context and per folder</strong>.
+                It can be printed, laminated or used as physical communication support.
             </p>
 
+            <ul>
+                <li>print <strong>all boards</strong> (At Home, Therapy and School in separate sections)
+                    or only one context;</li>
+                <li>you can also print a <strong>specific folder</strong>;</li>
+                <li>each context and each folder starts on a new page with its own header.</li>
+            </ul>
+
             <!-- ===================================================== -->
-            <h2 id="organization">17. Therapeutic organization suggestion</h2>
+            <h2 id="organization">20. Therapeutic organization suggestion</h2>
 
             <p>
                 A useful communication board should prioritize functional
@@ -700,7 +765,7 @@
             </div>
 
             <!-- ===================================================== -->
-            <h2 id="diagnostics">18. Diagnostics Report / Error Logs</h2>
+            <h2 id="diagnostics">21. Diagnostics Report / Error Logs</h2>
 
             <p>
                 TalkToYou includes a <strong>local-first Diagnostics Report</strong>
@@ -736,7 +801,7 @@
             </div>
 
             <!-- ===================================================== -->
-            <h2 id="problems">19. Common problems</h2>
+            <h2 id="problems">22. Common problems</h2>
 
             <h3>The audio did not play</h3>
 
@@ -776,8 +841,8 @@
             </div>
 
             <div class="footer">
-                <p><strong>TalkToYou</strong> — Help Manual</p>
-                <p>Last updated: August 2026</p>
+                <p><strong>TalkToYou</strong> — Help Manual (v1.5.1)</p>
+                <p>Last updated: December 2026</p>
                 <p>Developed by Edmar Geraldo Almeida de Souza Junior — UFMG.</p>
             </div>
         </div>

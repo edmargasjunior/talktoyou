@@ -130,12 +130,15 @@
                 <a href="#alarme">9. Como usar o despertador</a>
                 <a href="#voz">10. Como escolher a voz da prancha</a>
                 <a href="#tamanho">11. Como mudar o tamanho dos cards</a>
-                <a href="#backup">12. Backup e restauração (com segurança)</a>
-                <a href="#aprender">13. Módulo Aprender</a>
-                <a href="#pdf">14. Imprimir ou gerar PDF</a>
-                <a href="#organizacao">15. Sugestão de organização terapêutica</a>
-                <a href="#diagnostico">16. Relatório de Diagnóstico / Logs de Erro</a>
-                <a href="#problemas">17. Problemas comuns</a>
+                <a href="#perfis">12. Perfis de uso</a>
+                <a href="#contextos">13. Abas de contexto (Família)</a>
+                <a href="#pre-carga">14. Pastas individuais e pré-carga</a>
+                <a href="#pacotes">15. Pacotes colaborativos e backup completo</a>
+                <a href="#aprender">16. Módulo Aprender</a>
+                <a href="#pdf">17. Imprimir PDF segmentado</a>
+                <a href="#organizacao">18. Sugestão de organização terapêutica</a>
+                <a href="#diagnostico">19. Relatório de Diagnóstico / Logs de Erro</a>
+                <a href="#problemas">20. Problemas comuns</a>
             </div>
 
             <h2 id="inicio">1. Tela inicial</h2>
@@ -405,58 +408,113 @@
                 <li>Mini.</li>
             </ul>
 
-            <h2 id="backup">12. Backup e restauração (com segurança)</h2>
+            <h2 id="perfis">12. Perfis de uso</h2>
 
             <p>
-                O TalkToYou guarda tudo no aparelho (IndexedDB). Para não perder cards,
-                <strong>fotos personalizadas</strong> e <strong>gravações de voz</strong>,
-                use o backup em formato JSON pelo menu ☰.
-            </p>
-
-            <h3>Exportar backup</h3>
-
-            <div class="step">
-                Toque no menu ☰ e escolha <strong>Exportar Backup</strong>.
-            </div>
-
-            <p>
-                O aplicativo gera um arquivo <code>Backup_TalkToYou_AAAA-MM-DD.json</code>
-                no padrão <strong>TalkToYou v3</strong>, contendo:
+                Em <strong>Configurações</strong>, escolha o <strong>perfil de uso deste aparelho</strong>.
+                O perfil só organiza a tela inicial e as ações do seu contexto —
+                <strong>nenhum card é apagado</strong> ao trocar de perfil.
             </p>
 
             <ul>
-                <li>pastas e cards (nomes, hierarquia, alarmes, modo de frase);</li>
-                <li>imagens em base64;</li>
-                <li>áudios gravados convertidos para o backup de forma segura;</li>
-                <li>metadados de versão do app (útil para suporte e pesquisa).</li>
+                <li><strong>🏠 Família</strong>: prancha de casa. As abas de contexto só aparecem depois
+                    que pacotes externos forem recebidos.</li>
+                <li><strong>🩺 Terapeuta / Clínica</strong>: a raiz mostra apenas o ambiente de terapia
+                    (pastas individuais dos atendimentos), sem misturar casa ou escola.</li>
+                <li><strong>🏫 Escola / Professor AEE</strong>: a raiz mostra apenas o ambiente escolar
+                    (pastas dos alunos), sem misturar casa ou terapia.</li>
+            </ul>
+
+            <div class="notice">
+                Trocar de perfil é como mudar o “modo de visualização” do aparelho.
+                Os dados continuam no dispositivo e podem ser vistos de novo ao voltar ao perfil adequado.
+            </div>
+
+            <h2 id="contextos">13. Abas de contexto (Família)</h2>
+
+            <p>
+                No perfil <strong>Família</strong>, se ainda não houver pacotes de terapia ou escola,
+                a prancha aparece limpa, como no uso tradicional (sem barra de abas).
+            </p>
+
+            <p>
+                Depois de <strong>Receber Pacote</strong>, surgem automaticamente as abas:
+            </p>
+
+            <ul>
+                <li><strong>🏠 Em Casa</strong>: pastas e cards da família;</li>
+                <li><strong>🩺 Terapia</strong>: pastas recebidas do terapeuta (quando existirem);</li>
+                <li><strong>🏫 Escola</strong>: pastas recebidas da escola (quando existirem).</li>
             </ul>
 
             <p>
-                Guarde o arquivo em nuvem, e-mail ou pendrive. Nenhum dado é enviado a servidores externos.
+                Só aparecem as abas que têm itens. Navegar entre elas <strong>não apaga</strong> nada —
+                apenas filtra o que é mostrado na raiz.
             </p>
 
-            <h3>Importar backup</h3>
+            <h2 id="pre-carga">14. Pastas individuais e pré-carga</h2>
+
+            <p>
+                Nos perfis <strong>Terapeuta / Clínica</strong> e <strong>Escola / Professor AEE</strong>,
+                a raiz traz ações profissionais:
+            </p>
+
+            <ul>
+                <li><strong>➕ Novo</strong> (terapia) ou <strong>➕ Novo Aluno</strong> (escola): abre a
+                    criação já como <strong>Pasta</strong>, para foto, áudio e nome;</li>
+                <li><strong>📤 Exportar Pacote</strong>: envia uma seleção para a família ou para o aluno;</li>
+                <li><strong>⚡ Gerar Modelo Inicial (Pré-carga)</strong>: insere pastas temáticas
+                    (<em>Eu Quero</em>, <em>Sentimentos</em>, <em>Atividades e Rotina</em>) e cards essenciais
+                    com confirmação prévia.</li>
+            </ul>
+
+            <p>
+                Se a pré-carga for usada na raiz, o app cria a pasta <strong>Modelo Inicial</strong>
+                já vinculada ao contexto ativo. Dentro de uma pasta individual, o modelo é inserido nela.
+                Depois você pode editar, acrescentar fotos/áudios ou excluir o que não precisar.
+            </p>
+
+            <h2 id="pacotes">15. Pacotes colaborativos e backup completo</h2>
+
+            <p>
+                O TalkToYou guarda tudo no aparelho (IndexedDB). Há <strong>dois fluxos diferentes</strong>
+                de arquivo <code>.json</code> — não os misture:
+            </p>
+
+            <h3>Pacote colaborativo (recomendado entre Terapeuta/Escola e Família)</h3>
 
             <div class="step">
-                <strong>Passo 1:</strong> exporte um backup dos dados atuais antes de importar outro arquivo.
+                <strong>Exportar Pacote:</strong> marque com checkboxes as pastas e cards desejados
+                (seleção em árvore), preencha autor e orientações, e compartilhe o arquivo
+                <code>.json</code> auto-contido (com fotos e áudios embutidos).
             </div>
 
             <div class="step">
-                <strong>Passo 2:</strong> no menu ☰, escolha <strong>Importar Backup</strong> e selecione
-                apenas arquivos JSON exportados pelo TalkToYou.
+                <strong>Receber Pacote:</strong> no menu, use <strong>Receber Pacote</strong> e escolha
+                o arquivo <code>.json</code>. Os itens novos são <strong>mesclados</strong> à prancha —
+                a prancha atual da família <strong>não é apagada</strong>.
+            </div>
+
+            <h3>Backup completo (salvar / restaurar tudo)</h3>
+
+            <div class="step">
+                Toque em <strong>Salvar Backup Completo</strong> para gerar
+                <code>Backup_TalkToYou_AAAA-MM-DD.json</code> (padrão TalkToYou v3), com pastas, cards,
+                imagens, áudios e metadados de versão.
             </div>
 
             <div class="step">
-                <strong>Passo 3:</strong> confirme a substituição quando o aplicativo solicitar.
+                <strong>Restaurar Backup Completo</strong> substitui <strong>toda</strong> a prancha
+                pelos dados do arquivo. Exporte um backup atual antes de restaurar outro.
             </div>
 
             <div class="warning">
-                A importação substitui a prancha atual. Arquivos muito grandes, corrompidos ou que não
-                sigam o formato v3 são recusados. Se algo falhar durante a importação, o TalkToYou tenta
-                <strong>restaurar automaticamente</strong> os dados que existiam antes.
+                Pacote colaborativo = acrescenta sem apagar. Backup completo = substitui tudo.
+                Arquivos corrompidos ou fora do formato são recusados; se a restauração falhar,
+                o TalkToYou tenta recuperar os dados anteriores.
             </div>
 
-            <h2 id="aprender">13. Módulo Aprender</h2>
+            <h2 id="aprender">16. Módulo Aprender</h2>
 
             <p>
                 O <strong>Aprender</strong> é uma atividade guiada para praticar comunicação usando
@@ -502,17 +560,25 @@
                 já cadastrados. Desative a opção no menu quando não estiver em uso.
             </div>
 
-            <h2 id="pdf">14. Imprimir ou gerar PDF</h2>
+            <h2 id="pdf">17. Imprimir PDF segmentado</h2>
 
             <p>
                 No menu ☰, toque em <strong>Imprimir Prancha</strong>.
             </p>
 
             <p>
-                Essa função gera um PDF da prancha, útil para imprimir, plastificar ou usar como apoio físico.
+                O PDF é gerado com <strong>quebra de página por contexto e por pasta</strong>,
+                útil para imprimir, plastificar ou usar como apoio físico.
             </p>
 
-            <h2 id="organizacao">15. Sugestão de organização terapêutica</h2>
+            <ul>
+                <li>escolha imprimir <strong>todas as pranchas</strong> (Em Casa, Terapia e Escola
+                    em seções separadas) ou apenas um contexto;</li>
+                <li>também é possível imprimir <strong>uma pasta específica</strong>;</li>
+                <li>cada contexto e cada pasta começam em uma página nova, com cabeçalho próprio.</li>
+            </ul>
+
+            <h2 id="organizacao">18. Sugestão de organização terapêutica</h2>
 
             <p>
                 Uma boa prancha deve priorizar comunicação funcional.
@@ -536,7 +602,7 @@
                 da vida da pessoa.
             </p>
 
-            <h2 id="diagnostico">16. Relatório de Diagnóstico / Logs de Erro</h2>
+            <h2 id="diagnostico">19. Relatório de Diagnóstico / Logs de Erro</h2>
 
             <p>
                 O TalkToYou inclui um <strong>Relatório de Diagnóstico</strong> local-first,
@@ -571,7 +637,7 @@
                 copiar, compartilhar ou exportar. Não há envio automático para servidores.
             </div>
 
-            <h2 id="problemas">17. Problemas comuns</h2>
+            <h2 id="problemas">20. Problemas comuns</h2>
 
             <h3>O áudio não saiu</h3>
             <ul>
@@ -614,8 +680,8 @@
             </div>
 
             <div class="footer">
-                <p><strong>TalkToYou</strong> — Manual de Ajuda</p>
-                <p>Última atualização: Agosto de 2026</p>
+                <p><strong>TalkToYou</strong> — Manual de Ajuda (v1.5.1)</p>
+                <p>Última atualização: Dezembro de 2026</p>
                 <p>Desenvolvido por Edmar Geraldo Almeida de Souza Junior — UFMG.</p>
             </div>
         </div>

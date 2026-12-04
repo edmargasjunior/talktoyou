@@ -165,13 +165,16 @@
                 <a href="#voz">10. Cómo elegir la voz del tablero</a>
                 <a href="#idioma">11. Cómo cambiar el idioma de la aplicación</a>
                 <a href="#tamano">12. Cómo cambiar el tamaño de las tarjetas</a>
-                <a href="#backup">13. Copia de seguridad (segura)</a>
-                <a href="#aprender">14. Módulo Aprender</a>
-                <a href="#limpieza">15. Borrar datos locales de la aplicación</a>
-                <a href="#pdf">16. Imprimir o generar PDF</a>
-                <a href="#organizacion">17. Sugerencia de organización terapéutica</a>
-                <a href="#diagnostico">18. Informe de Diagnóstico / Registros de Error</a>
-                <a href="#problemas">19. Problemas comunes</a>
+                <a href="#perfiles">13. Perfiles de uso</a>
+                <a href="#contextos">14. Pestañas de contexto (Familia)</a>
+                <a href="#precarga">15. Carpetas individuales y precarga</a>
+                <a href="#paquetes">16. Paquetes colaborativos y copia completa</a>
+                <a href="#aprender">17. Módulo Aprender</a>
+                <a href="#limpieza">18. Borrar datos locales de la aplicación</a>
+                <a href="#pdf">19. Impresión PDF segmentada</a>
+                <a href="#organizacion">20. Sugerencia de organización terapéutica</a>
+                <a href="#diagnostico">21. Informe de Diagnóstico / Registros de Error</a>
+                <a href="#problemas">22. Problemas comunes</a>
             </div>
 
             <h2 id="inicio">1. Pantalla inicial</h2>
@@ -476,58 +479,114 @@
                 <li>Mini.</li>
             </ul>
 
-            <h2 id="backup">13. Copia de seguridad y restauración (segura)</h2>
+            <h2 id="perfiles">13. Perfiles de uso</h2>
 
             <p>
-                TalkToYou guarda todo en el dispositivo (IndexedDB). Para no perder tarjetas,
-                <strong>fotos personalizadas</strong> y <strong>grabaciones de voz</strong>,
-                use la copia en JSON desde el menú ☰.
-            </p>
-
-            <h3>Exportar copia</h3>
-
-            <div class="step">
-                Abra el menú ☰ y elija <strong>Exportar Copia</strong>.
-            </div>
-
-            <p>
-                La aplicación genera un archivo <code>Backup_TalkToYou_AAAA-MM-DD.json</code>
-                en formato <strong>TalkToYou v3</strong>, con:
+                En <strong>Configuración</strong>, elija el <strong>perfil de uso de este dispositivo</strong>.
+                El perfil solo organiza la pantalla inicial y destaca las acciones de su contexto —
+                <strong>ninguna tarjeta se borra</strong> al cambiar de perfil.
             </p>
 
             <ul>
-                <li>tarjetas y carpetas (nombres, jerarquía, alarmas, modo de frase);</li>
-                <li>imágenes en base64;</li>
-                <li>audios grabados codificados de forma segura;</li>
-                <li>metadatos de versión de la aplicación.</li>
+                <li><strong>🏠 Familia</strong>: tablero del hogar. Las pestañas de contexto aparecen solo
+                    después de recibir paquetes externos.</li>
+                <li><strong>🩺 Terapeuta / Clínica</strong>: la raíz muestra solo el entorno de terapia
+                    (carpetas individuales de las sesiones), sin mezclar casa ni escuela.</li>
+                <li><strong>🏫 Escuela / Profesor AEE</strong>: la raíz muestra solo el entorno escolar
+                    (carpetas de alumnos), sin mezclar casa ni terapia.</li>
+            </ul>
+
+            <div class="notice">
+                Cambiar de perfil es como cambiar el “modo de visualización” del dispositivo.
+                Los datos permanecen y pueden verse de nuevo al volver al perfil adecuado.
+            </div>
+
+            <h2 id="contextos">14. Pestañas de contexto (Familia)</h2>
+
+            <p>
+                En el perfil <strong>Familia</strong>, si aún no hay paquetes de terapia o escuela,
+                el tablero aparece limpio como en el uso tradicional (sin barra de pestañas).
+            </p>
+
+            <p>
+                Después de <strong>Recibir Paquete</strong>, surgen automáticamente las pestañas:
+            </p>
+
+            <ul>
+                <li><strong>🏠 En Casa</strong>: carpetas y tarjetas de la familia;</li>
+                <li><strong>🩺 Terapia</strong>: carpetas recibidas del terapeuta (si existen);</li>
+                <li><strong>🏫 Escuela</strong>: carpetas recibidas de la escuela (si existen).</li>
             </ul>
 
             <p>
-                Guarde el archivo en la nube, correo o memoria USB. No se envían datos a servidores externos.
+                Solo aparecen las pestañas que tienen ítems. Navegar entre ellas
+                <strong>no borra</strong> nada: solo filtra lo que se muestra en la raíz.
             </p>
 
-            <h3>Importar copia</h3>
+            <h2 id="precarga">15. Carpetas individuales y precarga</h2>
+
+            <p>
+                En los perfiles <strong>Terapeuta / Clínica</strong> y <strong>Escuela / Profesor AEE</strong>,
+                la raíz ofrece acciones profesionales:
+            </p>
+
+            <ul>
+                <li><strong>➕ Nuevo</strong> (terapia) o <strong>➕ Nuevo Alumno</strong> (escuela): abre
+                    la creación ya configurada como <strong>Carpeta</strong>, para foto, audio y nombre;</li>
+                <li><strong>📤 Exportar Paquete</strong>: envía una selección a la familia o al alumno;</li>
+                <li><strong>⚡ Generar Modelo Inicial (Precarga)</strong>: inserta carpetas temáticas
+                    (<em>Yo Quiero</em>, <em>Sentimientos</em>, <em>Actividades y Rutina</em>) y tarjetas
+                    esenciales tras una confirmación.</li>
+            </ul>
+
+            <p>
+                Si la precarga se usa en la raíz, la aplicación crea la carpeta
+                <strong>Modelo Inicial</strong> ya vinculada al contexto activo.
+                Dentro de una carpeta individual, el modelo se inserta allí.
+                Después puede editar, agregar fotos/audios o eliminar lo que no necesite.
+            </p>
+
+            <h2 id="paquetes">16. Paquetes colaborativos y copia completa</h2>
+
+            <p>
+                TalkToYou guarda todo en el dispositivo (IndexedDB). Hay
+                <strong>dos flujos distintos de archivo <code>.json</code></strong> — no los mezcle:
+            </p>
+
+            <h3>Paquete colaborativo (recomendado entre Terapeuta/Escuela y Familia)</h3>
 
             <div class="step">
-                <strong>Paso 1:</strong> exporte una copia de los datos actuales antes de importar otro archivo.
+                <strong>Exportar Paquete:</strong> marque con casillas las carpetas y tarjetas deseadas
+                (selección en árbol), complete autor y orientaciones, y comparta el archivo
+                <code>.json</code> autocontenido (con fotos y audios incluidos).
             </div>
 
             <div class="step">
-                <strong>Paso 2:</strong> en el menú ☰, elija <strong>Importar Copia</strong> y seleccione
-                solo archivos JSON exportados por TalkToYou.
+                <strong>Recibir Paquete:</strong> en el menú, use <strong>Recibir Paquete</strong> y
+                elija el archivo <code>.json</code>. Los ítems nuevos se <strong>fusionan</strong> en el
+                tablero — el tablero actual de la familia <strong>no se sobrescribe</strong>.
+            </div>
+
+            <h3>Copia completa (guardar / restaurar todo)</h3>
+
+            <div class="step">
+                Toque <strong>Guardar Copia Completa</strong> para generar
+                <code>Backup_TalkToYou_AAAA-MM-DD.json</code> (TalkToYou v3), con carpetas, tarjetas,
+                imágenes, audios y metadatos de versión.
             </div>
 
             <div class="step">
-                <strong>Paso 3:</strong> confirme el reemplazo cuando la aplicación lo solicite.
+                <strong>Restaurar Copia Completa</strong> sustituye <strong>todo</strong> el tablero
+                por los datos del archivo. Exporte una copia actual antes de restaurar otra.
             </div>
 
             <div class="warning">
-                La importación reemplaza el tablero actual. Archivos muy grandes, corruptos o fuera del
-                formato v3 son rechazados. Si falla, TalkToYou intenta
-                <strong>restaurar automáticamente</strong> los datos anteriores.
+                Paquete colaborativo = añade sin borrar. Copia completa = sustituye todo.
+                Archivos corruptos o fuera de formato se rechazan; si falla la restauración,
+                TalkToYou intenta recuperar los datos anteriores.
             </div>
 
-            <h2 id="aprender">14. Módulo Aprender</h2>
+            <h2 id="aprender">17. Módulo Aprender</h2>
 
             <p>
                 <strong>Aprender</strong> es una actividad guiada para practicar comunicación con las mismas
@@ -570,7 +629,7 @@
                 Desactive la opción en el menú cuando no la use.
             </div>
 
-            <h2 id="limpieza">15. Borrar datos locales de la aplicación</h2>
+            <h2 id="limpieza">18. Borrar datos locales de la aplicación</h2>
 
             <p>
                 La aplicación incluye una opción para borrar los datos locales
@@ -590,18 +649,25 @@
                 Esto permite restaurar el tablero posteriormente.
             </div>
 
-            <h2 id="pdf">16. Imprimir o generar PDF</h2>
+            <h2 id="pdf">19. Impresión PDF segmentada</h2>
 
             <p>
                 En el menú ☰, toque <strong>Imprimir Tablero</strong>.
             </p>
 
             <p>
-                Esta función genera una versión en PDF del tablero, útil para
-                imprimir, plastificar o usar como apoyo físico de comunicación.
+                El PDF se genera con <strong>salto de página por contexto y por carpeta</strong>,
+                útil para imprimir, plastificar o usar como apoyo físico de comunicación.
             </p>
 
-            <h2 id="organizacion">17. Sugerencia de organización terapéutica</h2>
+            <ul>
+                <li>imprima <strong>todos los tableros</strong> (En Casa, Terapia y Escuela en
+                    secciones separadas) o solo un contexto;</li>
+                <li>también puede imprimir <strong>una carpeta específica</strong>;</li>
+                <li>cada contexto y cada carpeta comienzan en una página nueva, con encabezado propio.</li>
+            </ul>
+
+            <h2 id="organizacion">20. Sugerencia de organización terapéutica</h2>
 
             <p>
                 Un tablero útil debe priorizar la comunicación funcional.
@@ -629,7 +695,7 @@
                 vocabulario en otro idioma.
             </div>
 
-            <h2 id="diagnostico">18. Informe de Diagnóstico / Registros de Error</h2>
+            <h2 id="diagnostico">21. Informe de Diagnóstico / Registros de Error</h2>
 
             <p>
                 TalkToYou incluye un <strong>Informe de Diagnóstico local-first</strong>
@@ -664,7 +730,7 @@
                 usted lo copie, comparta o exporte. No se envía automáticamente a servidores.
             </div>
 
-            <h2 id="problemas">19. Problemas comunes</h2>
+            <h2 id="problemas">22. Problemas comunes</h2>
 
             <h3>El audio no se reprodujo</h3>
 
@@ -704,8 +770,8 @@
             </div>
 
             <div class="footer">
-                <p><strong>TalkToYou</strong> — Manual de Ayuda</p>
-                <p>Última actualización: Agosto de 2026</p>
+                <p><strong>TalkToYou</strong> — Manual de Ayuda (v1.5.1)</p>
+                <p>Última actualización: Diciembre de 2026</p>
                 <p>Desarrollado por Edmar Geraldo Almeida de Souza Junior — UFMG.</p>
             </div>
         </div>

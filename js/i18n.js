@@ -197,8 +197,8 @@
                         "school": "🏫 Escola / Professor (AEE)",
                         "quickExport": "📤 Exportar Pacote para Família",
                         "quickExportSchool": "📤 Exportar Pacote para o Aluno",
-                        "newPatient": "➕ Novo Paciente",
-                        "newStudent": "➕ Novo Aluno / Turma",
+                        "newPatient": "➕ Novo",
+                        "newStudent": "➕ Novo Aluno",
                         "preload": "⚡ Gerar Modelo Inicial (Pré-carga)",
                         "preloadConfirm": "Inserir o modelo inicial (pastas temáticas e cards essenciais) aqui? Você poderá editar, adicionar fotos e áudios ou excluir itens depois.",
                         "preloadDone": "Modelo inicial criado: {count} itens novos para personalizar.",
@@ -221,8 +221,8 @@
                         "emptyTherapy": "Você ainda não recebeu nenhum pacote de terapia. Peça ao terapeuta o arquivo do pacote (.json) e toque em Receber Pacote.",
                         "emptySchool": "Você ainda não recebeu nenhum pacote da escola. Peça ao professor o arquivo do pacote (.json) e toque em Receber Pacote.",
                         "receiveButton": "📥 Receber Pacote",
-                        "emptyTherapistOwn": "Nenhum paciente por aqui ainda. Crie a pasta do primeiro paciente para organizar rotinas, fotos e atividades dos atendimentos.",
-                        "emptySchoolOwn": "Nenhum aluno ou turma por aqui ainda. Crie a pasta do primeiro aluno ou turma para organizar as atividades da escola."
+                        "emptyTherapistOwn": "Nenhuma pasta por aqui ainda. Crie a primeira pasta individual para organizar rotinas, fotos e atividades dos atendimentos.",
+                        "emptySchoolOwn": "Nenhum aluno por aqui ainda. Crie a pasta do primeiro aluno para organizar as atividades da escola."
                 },
                 "preload": {
                         "groupWant": "Eu Quero",
@@ -463,8 +463,8 @@
                         "school": "🏫 School / Teacher",
                         "quickExport": "📤 Export Package to Family",
                         "quickExportSchool": "📤 Export Package to Student",
-                        "newPatient": "➕ New Patient",
-                        "newStudent": "➕ New Student / Class",
+                        "newPatient": "➕ New",
+                        "newStudent": "➕ New Student",
                         "preload": "⚡ Generate Starter Template (Preload)",
                         "preloadConfirm": "Insert the starter template (themed folders and essential cards) here? You can edit, add photos and audio, or delete items afterwards.",
                         "preloadDone": "Starter template created: {count} new items to customize.",
@@ -487,8 +487,8 @@
                         "emptyTherapy": "You have not received a therapy package yet. Ask the therapist for the package file (.json) and tap Receive Package.",
                         "emptySchool": "You have not received a school package yet. Ask the teacher for the package file (.json) and tap Receive Package.",
                         "receiveButton": "📥 Receive Package",
-                        "emptyTherapistOwn": "No patients here yet. Create the first patient folder to organize routines, photos and session activities.",
-                        "emptySchoolOwn": "No students or classes here yet. Create the first student or class folder to organize school activities."
+                        "emptyTherapistOwn": "No folders here yet. Create the first individual folder to organize routines, photos, and session activities.",
+                        "emptySchoolOwn": "No students here yet. Create the first student folder to organize school activities."
                 },
                 "preload": {
                         "groupWant": "I Want",
@@ -729,8 +729,8 @@
                         "school": "🏫 Escuela / Profesor",
                         "quickExport": "📤 Exportar Paquete a la Familia",
                         "quickExportSchool": "📤 Exportar Paquete al Alumno",
-                        "newPatient": "➕ Nuevo Paciente",
-                        "newStudent": "➕ Nuevo Alumno / Clase",
+                        "newPatient": "➕ Nuevo",
+                        "newStudent": "➕ Nuevo Alumno",
                         "preload": "⚡ Generar Modelo Inicial (Precarga)",
                         "preloadConfirm": "¿Insertar el modelo inicial (carpetas temáticas y tarjetas esenciales) aquí? Podrá editar, agregar fotos y audios o eliminar ítems después.",
                         "preloadDone": "Modelo inicial creado: {count} ítems nuevos para personalizar.",
@@ -753,8 +753,8 @@
                         "emptyTherapy": "Aún no recibió ningún paquete de terapia. Pida al terapeuta el archivo del paquete (.json) y toque Recibir Paquete.",
                         "emptySchool": "Aún no recibió ningún paquete de la escuela. Pida al profesor el archivo del paquete (.json) y toque Recibir Paquete.",
                         "receiveButton": "📥 Recibir Paquete",
-                        "emptyTherapistOwn": "Aún no hay pacientes por aquí. Cree la carpeta del primer paciente para organizar rutinas, fotos y actividades de las sesiones.",
-                        "emptySchoolOwn": "Aún no hay alumnos ni clases por aquí. Cree la carpeta del primer alumno o clase para organizar las actividades de la escuela."
+                        "emptyTherapistOwn": "Aún no hay carpetas aquí. Crea la primera carpeta individual para organizar rutinas, fotos y actividades de las sesiones.",
+                        "emptySchoolOwn": "Aún no hay alumnos aquí. Crea la carpeta del primer alumno para organizar las actividades de la escuela."
                 },
                 "preload": {
                         "groupWant": "Yo Quiero",
